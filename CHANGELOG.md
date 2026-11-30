@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.28 - 2026-11-30
+
+- Preserve unpunctuated lines and avoid blocking keyboard input while splitting long multiline streamed thoughts (#5).
+
 ## 1.3.27 - 2026-11-30
 
 - Parse incomplete inline Markdown without rescanning the same suffix for every unclosed delimiter in a streamed step (#5).

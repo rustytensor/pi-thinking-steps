@@ -368,7 +368,7 @@ export function splitSummarySentences(value: string): string[] {
 	// Mask path punctuation without changing UTF-16 offsets. Slice from the
 	// original, rather than trying every path replacement on every sentence.
 	const masked = value.replace(PATH_TOKEN_RE, path => path.replaceAll(".", "_"));
-	const sentences = Array.from(masked.matchAll(/[^.!?\n]+(?:[.!?]+|$)/g), match =>
+	const sentences = Array.from(masked.matchAll(/[^.!?\n]+[.!?]*/g), match =>
 		value.slice(match.index, match.index + match[0].length).trim()).filter(Boolean);
 	return sentences.length ? sentences : [value.trim()].filter(Boolean);
 }

@@ -86,6 +86,13 @@ describe("summarizer challenger regressions", () => {
 		assert.doesNotMatch(step!.summary, /call\(\)/);
 	});
 
+	it("retains unpunctuated lines, including outcomes before the final sentence", () => {
+		const longLine = "inspect result ".repeat(3200).trimEnd();
+		assert.deepEqual(splitSummarySentences(longLine + "\nBuild failed\nInspect src/file.ts."), [longLine, "Build failed", "Inspect src/file.ts."]);
+		const [step] = deriveThinkingSteps([{ contentIndex: 0, text: "Build failed\nInspect src/file.ts." }]);
+		assert.ok(step?.hasExplicitFailure);
+	});
+
 	it("keeps thousands of path-bearing sentences intact without placeholder collisions", () => {
 		const sentences = Array.from({ length: 4000 }, (_, i) => `Inspect src/file_${i}.test.ts.`);
 		sentences.unshift("Keep __PI_THINKING_PATH_0__ literal!");
