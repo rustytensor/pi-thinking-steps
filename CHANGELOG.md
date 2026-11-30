@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.13 - 2026-11-30
+
+- Do not interpret list items or blank lines inside Markdown fences as new thinking steps.
+
 ## 1.3.12 - 2026-11-30
 
 - Blank lines containing spaces or tabs now separate prose steps just like empty lines.

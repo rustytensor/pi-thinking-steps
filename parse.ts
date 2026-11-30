@@ -217,7 +217,34 @@ function isListContinuationChunk(chunk: string): boolean {
 }
 
 export function splitThinkingIntoStepTexts(text: string): string[] {
-	const normalized = normalizeNewlines(text).trim();
+	const steps: string[] = [];
+	let buffer: string[] = [];
+	let fence: string | undefined;
+	const flushProse = () => {
+		for (const step of splitProseSteps(buffer.join("\n").trim())) steps.push(step);
+		buffer = [];
+	};
+	for (const line of normalizeNewlines(text).split("\n")) {
+		const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+		if (!fence && match && !(match[1]!.startsWith("`") && match[2]!.includes("`"))) {
+			flushProse();
+			fence = match[1]!;
+			buffer.push(line);
+		} else if (fence && match && match[1]!.startsWith(fence) && !match[2]!.trim()) {
+			buffer.push(line);
+			steps.push(buffer.join("\n"));
+			buffer = [];
+			fence = undefined;
+		} else {
+			buffer.push(line);
+		}
+	}
+	if (fence) steps.push(buffer.join("\n"));
+	else flushProse();
+	return steps;
+}
+
+function splitProseSteps(normalized: string): string[] {
 	if (!normalized) return [];
 
 	const paragraphChunks = normalized

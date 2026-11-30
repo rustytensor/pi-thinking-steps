@@ -239,6 +239,14 @@ async function withPersistenceEnvironment<T>(
 }
 
 describe("deriveThinkingSteps", () => {
+	it("keeps fenced lists and interior blank lines in a single body", () => {
+		for (const fence of ["```", "~~~~"]) {
+			const example = [fence + "yaml", "- alpha", "", "- beta", fence].join("\n");
+			const steps = deriveThinkingSteps([{ contentIndex: 0, text: "Intro.\n" + example + "\nAfter." }]);
+			assert.deepEqual(steps.map((step) => step.body), ["Intro.", example, "After."]);
+		}
+	});
+
 	it("accepts whitespace-only paragraph separators", () => {
 		for (const space of ["", " ", "\t", " \t"]) {
 			const steps = deriveThinkingSteps([{ contentIndex: 0, text: "Inspect the manifest.\n" + space + "\nRun the tests." }]);
