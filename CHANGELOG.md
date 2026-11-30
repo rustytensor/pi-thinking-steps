@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.16 - 2026-11-30
+
+- Run the real renderer smoke test against isolated Pi 1.4.0 and 1.5.0 installations.
+
 ## 1.3.15 - 2026-11-30
 
 - Both host smoke processes now load the host and extension with a temporary home directory.
