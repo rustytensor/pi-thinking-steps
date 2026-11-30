@@ -1150,7 +1150,8 @@ export function deriveThinkingSteps(blocks: ThinkingSourceBlock[]): DerivedThink
 	return steps;
 }
 
-export function parseThinkingMode(input: string): ThinkingStepsMode | undefined {
+export function parseThinkingMode(input: unknown): ThinkingStepsMode | undefined {
+	if (typeof input !== "string") return undefined;
 	const normalized = input.trim().toLowerCase();
 	if (!normalized) return undefined;
 	if (["collapsed", "collapse", "c"].includes(normalized)) return "collapsed";

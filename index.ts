@@ -116,7 +116,7 @@ async function readRestoredModePreference(
 }
 
 async function restoreMode(ctx: ExtensionContext): Promise<ThinkingStepsMode> {
-	const entries = ctx.sessionManager.getEntries() as Array<{ type?: string; customType?: string; data?: { mode?: string } }>;
+	const entries = ctx.sessionManager.getEntries() as Array<{ type?: string; customType?: string; data?: { mode?: unknown } }>;
 	const savedEntries = entries.filter((entry) => entry.type === "custom" && entry.customType === CUSTOM_ENTRY_TYPE);
 	for (let index = savedEntries.length - 1; index >= 0; index -= 1) {
 		const sessionMode = parseThinkingMode(savedEntries[index]?.data?.mode ?? "");

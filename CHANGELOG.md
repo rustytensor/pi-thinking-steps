@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.3 - 2026-11-30
+
+- Skip malformed non-string modes when restoring preferences from session history.
+
 ## 1.3.2 - 2026-11-30
 
 - Always show the hidden placeholder for provider-redacted reasoning, including nonempty blocks.

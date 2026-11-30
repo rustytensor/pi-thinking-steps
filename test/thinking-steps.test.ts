@@ -56,7 +56,7 @@ function createAnsiTheme(): ThinkingThemeLike {
 	};
 }
 
-type FakeSessionEntry = { type?: string; customType?: string; data?: { mode?: string } };
+type FakeSessionEntry = { type?: string; customType?: string; data?: { mode?: unknown } };
 
 type RegisteredCommand = {
 	description: string;
@@ -981,6 +981,7 @@ describe("thinkingStepsExtension", () => {
 		const { pi, ctx } = createExtensionHarness([
 			{ type: "custom", customType: "thinking-steps.mode", data: { mode: "collapsed" } },
 			{ type: "custom", customType: "thinking-steps.mode", data: { mode: "bogus" } },
+			{ type: "custom", customType: "thinking-steps.mode", data: { mode: 42 } },
 			{ type: "custom", customType: "thinking-steps.mode" },
 		]);
 		const sessionStart = getSingleHandler(pi, "session_start");
