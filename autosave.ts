@@ -58,8 +58,8 @@ export async function pruneThinkingAutoExports(sessionFile: string, sessionId: s
 		if (marker.sessionId !== sessionId) continue;
 		if (marker.schemaVersion !== 1 || !Array.isArray(marker.files) || marker.files.length < 1 || marker.files.length > 2
 			|| !marker.files.every((file: unknown) => file === "thinking-steps.json" || file === "thinking-steps.md")
-			|| new Set(marker.files).size !== marker.files.length || files.length !== marker.files.length + 1
-			|| !marker.files.every((file: string) => files.includes(file))) throw new Error(`Invalid autosave ownership marker in ${path}`);
+			|| new Set(marker.files).size !== marker.files.length
+			|| !files.every((file) => file === "autosave.json" || (marker.files as string[]).includes(file))) throw new Error(`Invalid autosave ownership marker in ${path}`);
 		candidates.push({ path, files, modified: info.mtimeMs, ino: info.ino, dev: info.dev });
 	}
 	candidates.sort((a, b) => a.path === newestDirectory ? -1 : b.path === newestDirectory ? 1 : b.modified - a.modified || a.path.localeCompare(b.path));

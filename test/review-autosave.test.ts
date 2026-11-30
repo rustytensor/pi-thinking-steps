@@ -219,6 +219,20 @@ describe("opt-in automatic exports", () => {
 			await test.end(); assert.match(test.notifications.at(-1)!, /attachment failed: storage failure/); assert.match(test.notifications.at(-1)!, /thinking-steps.json/);
 		});
 	});
+	it("prunes a verified marker-only snapshot after its export was moved", async () => {
+		await withSession(async (manager) => {
+			const test = harness(manager);
+			await test.run("autosave on json branch 1 thinking");
+			await test.end();
+			const moved = attachment(manager).files[0]!.path;
+			await rm(moved);
+			manager.appendMessage(response());
+			await test.end();
+			await assert.rejects(readdir(dirname(moved)), /ENOENT/);
+			await readFile(attachment(manager).files[0]!.path);
+		});
+	});
+
 	it("refuses retention cleanup of unknown files and symbolic links", async () => {
 		await withSession(async (manager, root) => {
 			const snapshot = buildThinkingExport(manager.getEntries(), manager.getSessionId(), manager.getLeafId());

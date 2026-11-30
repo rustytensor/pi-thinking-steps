@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.4 - 2026-11-30
+
+- Prune verified automatic exports even when a listed export file was moved or removed.
+
 ## 1.3.3 - 2026-11-30
 
 - Skip malformed non-string modes when restoring preferences from session history.
