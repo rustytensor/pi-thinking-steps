@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 - 2026-11-30
+
+- Keep measured streaming token rates when a final usage record contains only zero counts.
+
 ## 1.3.0 - 2026-11-16
 
 ### Added

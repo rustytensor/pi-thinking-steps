@@ -88,6 +88,19 @@ describe("token rates", () => {
 		assert.equal(meter.statusText(), undefined);
 	});
 
+	it("retains streamed usage when the final message has placeholder zero counts", () => {
+		const clock = clockAt(1000, 0);
+		const meter = createRateMeter(clock);
+		meter.begin(1000);
+		clock.set(1100, 100);
+		meter.noteFirstOutput();
+		meter.noteUsage(finishedPrompt);
+		clock.set(2100, 1100);
+		meter.finish(1100, { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
+		assert.equal(meter.takeTranscriptLine(), "in 8,000 tok/s · out 80 tok/s");
+		assert.equal(meter.statusText("session"), "session · in 8,000 tok/s · out 80 tok/s");
+	});
+
 	it("averages a session by total tokens over total time", () => {
 		const clock = clockAt(10_000, 100);
 		const meter = createRateMeter(clock);

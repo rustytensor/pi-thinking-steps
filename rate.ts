@@ -149,7 +149,7 @@ export function createRateMeter(clock: RateClock = { now: () => Date.now(), mono
 			if (!sample || sample.finished) return;
 			sample.finished = true;
 			if (durationMs !== undefined && Number.isFinite(durationMs)) sample.durationMs = durationMs;
-			if (usage) sample.usage = usage;
+			if (usage && hasReportedTokens(usage)) sample.usage = usage;
 			addMeasured(sessionTotals, sample.usage, windows(sample, clock.mono()));
 			const line = replyLine(sample, clock.mono());
 			pendingTranscript = line;
