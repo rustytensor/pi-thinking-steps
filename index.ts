@@ -426,7 +426,6 @@ export default function thinkingStepsExtension(pi: ExtensionAPI): void {
 		description: "Toggle token rate between the last reply and the session average",
 		handler: async (ctx) => {
 			rateScope = rateScope === "last" ? "session" : "last";
-			rateStatus = undefined;
 			showRate(ctx, true);
 			notifyUser(ctx, rateScope === "last" ? "Token rate: last reply" : "Token rate: session average", "info");
 		},

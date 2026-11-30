@@ -1148,6 +1148,15 @@ describe("thinkingStepsExtension", () => {
 		}
 	});
 
+	it("clears an empty session average when switching back to last reply", async () => {
+		const { pi, ctx } = createExtensionHarness();
+		const toggle = pi.shortcuts.find((item) => item.key === Key.altShift("t"))!;
+		await toggle.handler(ctx);
+		assert.match(ctx.ui.statuses.at(-1)?.value ?? "", /session · no rates yet/);
+		await toggle.handler(ctx);
+		assert.deepEqual(ctx.ui.statuses.at(-1), { key: "thinking-steps.rate", value: undefined });
+	});
+
 	it("keeps the last reply rate and records one line under the reply", async () => {
 		resetExtensionState();
 		const { pi, ctx } = createExtensionHarness();
