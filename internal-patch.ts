@@ -110,7 +110,7 @@ function collectThinkingBlocks(message: AssistantMessage): ThinkingSourceBlock[]
 		if (!hasVisibleThinking(content)) return;
 		blocks.push({
 			contentIndex: index,
-			text: content.thinking,
+			text: content.redacted ? "" : content.thinking,
 			redacted: content.redacted,
 		});
 	});
@@ -246,6 +246,7 @@ async function installPatch(providedTheme?: ThinkingThemeLike): Promise<() => vo
 		}
 	};
 
+	const panels = new WeakMap<AssistantMessageComponentPrototype, ThinkingStepsComponent>();
 	const patchedUpdateContent = function patchedUpdateContent(
 		this: AssistantMessageComponentPrototype,
 		message: AssistantMessage,
@@ -291,7 +292,13 @@ async function installPatch(providedTheme?: ThinkingThemeLike): Promise<() => vo
 			const panel: Component[] = [];
 			if (textIndices.length === 0) panel.push(new Spacer(1));
 			const scope = resolveThinkingMessageScope(message);
-			panel.push(new ThinkingStepsComponent(getThinkingScopeTheme(scope) ?? theme, message.timestamp, thinkingBlocks, scope, this.outputPad, isStreaming));
+			const panelTheme = getThinkingScopeTheme(scope) ?? theme;
+			let component = panels.get(this);
+			if (!component?.matches(panelTheme, message.timestamp, thinkingBlocks, scope, this.outputPad, isStreaming)) {
+				component = new ThinkingStepsComponent(panelTheme, message.timestamp, thinkingBlocks, scope, this.outputPad, isStreaming);
+				panels.set(this, component);
+			}
+			panel.push(component);
 			if (nextTextIndex !== undefined) panel.push(new Spacer(1));
 			children.splice(insertionIndex, 0, ...panel);
 			this.contentContainer.clear();

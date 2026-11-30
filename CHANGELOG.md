@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.21 - 2026-11-30
+
+- Reuse unchanged thinking panels during answer streaming and defer derivation until paint, reducing synchronous UI work (#5).
+
 ## 1.3.20 - 2026-11-30
 
 - Avoid quadratic path restoration when summarizing long file-heavy responses (investigation of #5).

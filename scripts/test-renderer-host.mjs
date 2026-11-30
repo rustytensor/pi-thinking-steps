@@ -48,6 +48,14 @@ try {
 	assert.match(output(), /Check two plus two/);
 	assert.match(output(), /Four\./);
 	assert.equal(contexts.at(-1).isStreaming, true);
+	// Ordinary answer deltas must not discard the already-derived thinking panel.
+	const thinkingPanel = () => component.contentContainer.children.find(child => child.render(80).join("\n").includes("Check two plus two"));
+	const completedPanel = thinkingPanel();
+	assert.ok(completedPanel);
+	for (let i = 0; i < 8; i++) {
+		component.updateContent({ ...input, content: [{ ...input.content[0] }, { type: "text", text: "Four." + ".".repeat(i) }] }, true);
+		assert.equal(thinkingPanel(), completedPanel);
+	}
 	const textMarkdown = component.markdownSlots?.find((slot) => slot.kind === "text")?.markdown;
 	component.updateContent(input, false);
 	assert.match(output(), /Four\./);
