@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.9 - 2026-11-30
+
+- Clearing the hidden label honors an earlier hide request regardless of setter order.
+
 ## 1.3.8 - 2026-11-30
 
 - Treat surrounding spaces in a nonblank review search as part of the search text.

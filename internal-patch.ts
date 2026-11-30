@@ -306,8 +306,8 @@ async function installPatch(providedTheme?: ThinkingThemeLike): Promise<() => vo
 			return;
 		}
 
-		// Keep the three-mode panel visible unless hiding has an explicitly empty label.
-		this.hideThinkingBlock = hide && !this.hiddenThinkingLabel.trim();
+		// Store the request; updateContent evaluates it against the current label.
+		this.hideThinkingBlock = hide;
 		if (!this.lastMessage) return;
 		try {
 			this.updateContent(this.lastMessage);

@@ -1630,7 +1630,8 @@ describe("integration patch edge cases", () => {
 			assert.ok(lines.includes("Final answer."));
 
 			component.setHideThinkingBlock(true);
-			assert.equal((component as { hideThinkingBlock?: boolean }).hideThinkingBlock, false);
+			component.setHiddenThinkingLabel("");
+			assert.doesNotMatch(component.render(100).map(stripAnsi).join("\n"), /Inspect the current renderer implementation/);
 			component.setHiddenThinkingLabel("rerender");
 			lines = component.render(100).map(stripAnsi).join("\n");
 			assert.ok(lines.includes("Inspect the current renderer implementation."));
