@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.14 - 2026-11-30
+
+- Fail host validation if exports or review actions add unexpected model-visible messages.
+
 ## 1.3.13 - 2026-11-30
 
 - Do not interpret list items or blank lines inside Markdown fences as new thinking steps.

@@ -75,7 +75,7 @@ try {
 	const manager = ctx.sessionManager;
 	manager.appendMessage({ role: "user", content: "HOST_PROMPT_PRIVATE", timestamp: 0 });
 	manager.appendMessage(message);
-	const modelContext = manager.buildSessionContext().messages;
+	const expectedContext = structuredClone(manager.buildSessionContext().messages);
 	const command = extension.commands.get("thinking-steps");
 	await command.handler("export both branch", ctx);
 	const manual = manager.getLeafEntry().data;
@@ -106,7 +106,9 @@ try {
 	assert.doesNotMatch(notices.at(-1).message, /HOST_PROMPT_PRIVATE|ALTERNATE_HOST_THINKING|Verify the host renderer/);
 	await command.handler("autosave on json branch 1 thinking", ctx);
 	for (let i = 0; i < 2; i += 1) {
-		manager.appendMessage({ ...message, timestamp: i + 2 });
+		const reply = { ...message, timestamp: i + 2 };
+		manager.appendMessage(reply);
+		expectedContext.push(structuredClone(reply));
 		for (const handler of extension.handlers.get("agent_end") ?? []) await handler({}, ctx);
 		const saved = manager.getLeafEntry().data;
 		assert.equal(saved.automatic, true);
@@ -121,7 +123,7 @@ try {
 	await command.handler("exports", ctx);
 	await assert.rejects(readFile(manual.files[0].path), /ENOENT/);
 	assert.equal((await readdir(root)).filter((name) => name.includes("thinking-steps-auto-")).length, 1);
-	assert.deepEqual(manager.buildSessionContext().messages.slice(0, modelContext.length), modelContext);
+	assert.deepEqual(manager.buildSessionContext().messages, expectedContext);
 	assert.deepEqual(notices.filter((notice) => notice.level === "warning"), []);
 	console.log(`Host loader smoke passed (${bundled ? "bundled" : "unbundled"}; renderer, export manager, verbatim/search/compare, diagnostics, autosave).`);
 } finally {
