@@ -1056,6 +1056,14 @@ export function summarizeThinkingText(text: string, fallback = "Reasoning is hid
 	return summarizeThinkingTextDetailed(text, fallback).summary;
 }
 
+function mentionsToolListing(text: string): boolean {
+	if (!/\btools?\b/.test(text)) return false;
+	return text.split(/[\n\r\u2028\u2029]/).some(line => {
+		const start = line.search(/\b(?:list|describe)\b/);
+		return start >= 0 && /\btools?\b/.test(line.slice(start));
+	});
+}
+
 export function inferThinkingRole(text: string): ThinkingSemanticRole {
 	const haystack = ` ${normalizeNewlines(text).toLowerCase()} `;
 	const referenceOnlyFailureCue = FAILURE_REFERENCE_CONTEXT_RE.test(haystack)
@@ -1078,7 +1086,7 @@ export function inferThinkingRole(text: string): ThinkingSemanticRole {
 			role: "search",
 			score:
 				(Number(/\b(search|grep|find|locate|lookup|browse|discover)\b/.test(haystack)) * 3) +
-				(Number(/\b(list|describe)\b(?=.*\btools?\b)/.test(haystack)) * 2),
+				(Number(mentionsToolListing(haystack)) * 2),
 		},
 		{
 			role: "inspect",

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.26 - 2026-11-30
+
+- Keep role inference linear for long lines containing repeated “list” or “describe” cues (#5).
+
 ## 1.3.25 - 2026-11-30
 
 - Avoid repeatedly scanning incomplete function calls in long streaming steps; expanded text stays intact (#5).

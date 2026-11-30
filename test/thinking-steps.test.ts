@@ -599,6 +599,13 @@ describe("inferThinkingRole", () => {
 		);
 	});
 
+	it("requires a later tool reference on the same line for tool-listing prose", () => {
+		const prefix = "list ".repeat(16384);
+		assert.equal(inferThinkingRole(prefix + "tools"), "search");
+		assert.notEqual(inferThinkingRole("tools " + prefix), "search");
+		assert.notEqual(inferThinkingRole(prefix + "\ntools"), "search");
+	});
+
 	it("still detects concrete verification steps", () => {
 		assert.equal(
 			inferThinkingRole("Verify that refreshes can be triggered safely."),
