@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.29 - 2026-11-30
+
+- Reuse unchanged expanded rows across streamed updates; resize, active-step, last-step, and theme changes still refresh the affected rows (#5).
+
 ## 1.3.28 - 2026-11-30
 
 - Preserve unpunctuated lines and avoid blocking keyboard input while splitting long multiline streamed thoughts (#5).

@@ -2875,6 +2875,39 @@ describe("scope-aware runtime state", () => {
 		}
 	});
 
+	it("reuses expanded rows without stale connectors, widths, themes or redacted text", () => {
+		const scope = "/expanded-row-cache";
+		resetExtensionState(scope);
+		setThinkingStepsMode("expanded", scope);
+		let paints = 0, generation = "a";
+		const theme: ThinkingThemeLike = {
+			fg: (_color, text) => { if (text.includes("stable")) paints++; return text; },
+			bold: text => generation + text,
+		};
+		const input = (text: string) => [{ contentIndex: 0, text }];
+		const source = "Inspect stable.\n\nVerify **middle**.";
+		const component = new ThinkingStepsComponent(theme, 1, input(source), scope, 1, true);
+		component.render(32);
+		assert.ok(paints > 0);
+		paints = 0;
+		let blocks = input(source + "\n\nInspect tail.");
+		component.updateBlocks(blocks);
+		const actual = component.render(32);
+		assert.equal(paints, 0, "unchanged non-last row should not be styled again");
+		const fresh = (width: number) => new ThinkingStepsComponent(theme, 1, blocks, scope, 1, true).render(width);
+		assert.deepEqual(actual, fresh(32));
+		assert.deepEqual(component.render(13), fresh(13));
+		blocks = input(source);
+		component.updateBlocks(blocks);
+		assert.deepEqual(component.render(13), fresh(13));
+		generation = "b";
+		component.invalidate();
+		assert.deepEqual(component.render(13), fresh(13));
+		const hidden = [{ contentIndex: 0, text: source, redacted: true }];
+		component.updateBlocks(hidden);
+		assert.doesNotMatch(component.render(40).join("\n"), /stable|middle/);
+	});
+
 	it("rerenders summary and expanded output when the active step changes at the same width", () => {
 		const scope = "/scope-cache";
 		const trackingTheme: ThinkingThemeLike = {

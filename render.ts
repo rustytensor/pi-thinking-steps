@@ -352,28 +352,35 @@ function renderWrappedRawText(theme: ThinkingThemeLike, text: string, width: num
 	return rendered;
 }
 
-function renderExpanded(theme: ThinkingThemeLike, width: number, steps: DerivedThinkingStep[], activeStepId?: string): string[] {
+type ExpandedRowCache = WeakMap<DerivedThinkingStep, { width: number; last: boolean; active: boolean; rows: string[] }>;
+
+function renderExpanded(theme: ThinkingThemeLike, width: number, steps: DerivedThinkingStep[], activeStepId?: string, cache?: ExpandedRowCache): string[] {
 	const lines = [
 		truncateToWidth(`${theme.fg("muted", "┆")} ${theme.fg("dim", "Thinking Steps · Expanded")}`, width),
 	];
 
 	for (let index = 0; index < steps.length; index++) {
 		const step = steps[index]!;
-		const connector = index === steps.length - 1 ? "└─" : "├─";
-		const isActive = step.id === activeStepId;
-		lines.push(...wrapStepHeader(theme, width, step, isActive, connector));
-
-		const normalizedBody = step.body.trim();
-		if (!normalizedBody) continue;
-
-		const bodyPrefix = index === steps.length - 1 ? "   " : `${theme.fg("muted", "│")}  `;
-		lines.push(...renderWrappedRawText(theme, normalizedBody, width, bodyPrefix));
+		const last = index === steps.length - 1;
+		const active = step.id === activeStepId;
+		let entry = cache?.get(step);
+		if (!entry || entry.width !== width || entry.last !== last || entry.active !== active) {
+			const rows = wrapStepHeader(theme, width, step, active, last ? "└─" : "├─");
+			const body = step.body.trim();
+			if (body) {
+				const prefix = last ? "   " : `${theme.fg("muted", "│")}  `;
+				for (const line of renderWrappedRawText(theme, body, width, prefix)) rows.push(line);
+			}
+			entry = { width, last, active, rows };
+			cache?.set(step, entry);
+		}
+		for (const line of entry.rows) lines.push(line);
 	}
 
 	return lines;
 }
 
-export function renderThinkingStepsLines(theme: ThinkingThemeLike, width: number, options: RenderOptions): string[] {
+export function renderThinkingStepsLines(theme: ThinkingThemeLike, width: number, options: RenderOptions, expandedRows?: ExpandedRowCache): string[] {
 	if (options.steps.length === 0) {
 		const status = options.isStreaming ? "Waiting for thinking content" : "No thinking content supplied";
 		return wrapTextWithAnsi(theme.fg("dim", `Thinking · ${status}`), Math.max(1, width))
@@ -383,7 +390,7 @@ export function renderThinkingStepsLines(theme: ThinkingThemeLike, width: number
 		return renderCollapsed(theme, width, options.steps, options.activeStepId, options.isActive, options.nowMs);
 	}
 	if (options.mode === "expanded") {
-		return renderExpanded(theme, width, options.steps, options.activeStepId);
+		return renderExpanded(theme, width, options.steps, options.activeStepId, expandedRows);
 	}
 	return renderSummary(theme, width, options.steps, options.activeStepId);
 }
@@ -392,6 +399,7 @@ export class ThinkingStepsComponent implements Component {
 	private analysis?: { blocks: ThinkingSourceBlock[]; steps: DerivedThinkingStep[] };
 	private cacheKey?: string;
 	private cachedLines?: string[];
+	private expandedRows: ExpandedRowCache = new WeakMap();
 	private readonly scopeKey: string;
 
 	constructor(
@@ -416,7 +424,7 @@ export class ThinkingStepsComponent implements Component {
 				return block.contentIndex === next.contentIndex && block.redacted === next.redacted && block.text === next.text;
 			})) return;
 		this.blocks = blocks;
-		this.invalidate();
+		this.cachedLines = undefined;
 	}
 
 	render(width: number): string[] {
@@ -437,14 +445,19 @@ export class ThinkingStepsComponent implements Component {
 		}
 
 		const padding = " ".repeat(this.outputPad);
-		const lines = renderThinkingStepsLines(this.theme, Math.max(1, width - this.outputPad * 2), {
+		const innerLines = renderThinkingStepsLines(this.theme, Math.max(1, width - this.outputPad * 2), {
 			mode,
 			steps,
 			activeStepId,
 			isActive: active.active,
 			isStreaming: this.isStreaming,
 			nowMs: Date.now(),
-		}).map((line) => truncateToWidth(`${padding}${line}${padding}`, width, ""));
+		}, this.expandedRows);
+		// Inner rows already fit the content width; do not measure every old row again.
+		const lines = !padding ? innerLines : innerLines.map(line => {
+			const padded = padding + line + padding;
+			return width > 2 * this.outputPad ? padded : truncateToWidth(padded, width, "");
+		});
 
 		if (!shouldBypassCache) {
 			this.cacheKey = nextCacheKey;
@@ -457,6 +470,7 @@ export class ThinkingStepsComponent implements Component {
 	}
 
 	invalidate(): void {
+		this.expandedRows = new WeakMap();
 		this.cacheKey = undefined;
 		this.cachedLines = undefined;
 	}
