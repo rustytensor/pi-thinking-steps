@@ -50,6 +50,12 @@ function isRecord(value: unknown): value is Record<PropertyKey, unknown> {
 	return typeof value === "object" && value !== null;
 }
 
+export function sessionThinkingScopeKey(ctx: { cwd: string; sessionManager: { getSessionId?(): string } }): string {
+	const sessionId = ctx.sessionManager.getSessionId?.();
+	// Older hosts without session identity retain their directory scope.
+	return sessionId ? JSON.stringify([ctx.cwd, sessionId]) : ctx.cwd;
+}
+
 function normalizeThinkingScopeKey(scopeKey?: string): string {
 	const trimmed = scopeKey?.trim();
 	return trimmed && trimmed.length > 0 ? trimmed : DEFAULT_SCOPE_KEY;

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { VERSION, getPackageDir, type ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { getPatchCleanup, getPatchRefCount, getThinkingStepsMode } from "./state.js";
+import { getPatchCleanup, getPatchRefCount, getThinkingStepsMode, sessionThinkingScopeKey } from "./state.js";
 import { safeReviewText } from "./review.js";
 import type { ThinkingPatchDiagnostic } from "./types.js";
 
@@ -42,7 +42,7 @@ export function thinkingDiagnostics(ctx: ExtensionContext, patch: ThinkingPatchD
 		`Extension location: ${fileURLToPath(new URL(".", import.meta.url))}`,
 		`Pi runtime version: ${VERSION}`,
 		`Pi host location: ${getPackageDir()}`,
-		`Mode: ${ctx.mode} · view: ${getThinkingStepsMode(ctx.cwd)}`,
+		`Mode: ${ctx.mode} · view: ${getThinkingStepsMode(sessionThinkingScopeKey(ctx))}`,
 		`Session patch status: ${status}${patch.detail ? ` · ${patch.detail}` : ""}`,
 		`Shared patch installed: ${installed ? "yes" : "no"} · reference count: ${refs} (may include other sessions)`,
 		`Current branch: ${assistants} recorded assistant response(s); ${available} available, ${hidden} provider-hidden, ${empty} empty thinking block(s)`,

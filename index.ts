@@ -4,7 +4,7 @@ import { Key } from "@earendil-works/pi-tui";
 import { retainThinkingStepsPatch } from "./internal-patch.js";
 import { clearThinkingStepsModePreference, readThinkingStepsModePreference, writeThinkingStepsModePreference } from "./persistence.js";
 import { parseThinkingMode } from "./parse.js";
-import { clearActiveThinkingState, clearThinkingMessageOwnership, getCurrentThinkingScopeKey, getThinkingStepsMode, nextThinkingRefreshLabel, recordThinkingMessageScope, registerThinkingPatchRelease, resolveThinkingMessageScope, setActiveThinkingState, setCurrentThinkingScopeKey, setThinkingStepsMode, takeThinkingPatchRelease } from "./state.js";
+import { clearActiveThinkingState, clearThinkingMessageOwnership, getCurrentThinkingScopeKey, sessionThinkingScopeKey, getThinkingStepsMode, nextThinkingRefreshLabel, recordThinkingMessageScope, registerThinkingPatchRelease, resolveThinkingMessageScope, setActiveThinkingState, setCurrentThinkingScopeKey, setThinkingStepsMode, takeThinkingPatchRelease } from "./state.js";
 import type { PersistedThinkingStepsPreferenceScope, ThinkingAutosaveSettings, ThinkingExportFormat, ThinkingExportScope, ThinkingPatchDiagnostic, ThinkingStepsMode } from "./types.js";
 import { parseThinkingAutosaveSettings, readThinkingAutosaveSettings, runThinkingAutosave, THINKING_AUTOSAVE_ENTRY } from "./autosave.js";
 import { openThinkingReview, safeReviewText } from "./review.js";
@@ -132,9 +132,10 @@ async function restoreMode(ctx: ExtensionContext): Promise<ThinkingStepsMode> {
 
 function refreshThinkingUI(ctx: ExtensionContext): void {
 	if (!ctx.hasUI) return;
-	setCurrentThinkingScopeKey(ctx.cwd);
-	ctx.ui.setHiddenThinkingLabel(nextThinkingRefreshLabel(DEFAULT_HIDDEN_LABEL, ctx.cwd));
-	ctx.ui.setStatus("thinking-steps", modeStatusText(ctx, getThinkingStepsMode(ctx.cwd)));
+	const scope = sessionThinkingScopeKey(ctx);
+	setCurrentThinkingScopeKey(scope);
+	ctx.ui.setHiddenThinkingLabel(nextThinkingRefreshLabel(DEFAULT_HIDDEN_LABEL, scope));
+	ctx.ui.setStatus("thinking-steps", modeStatusText(ctx, getThinkingStepsMode(scope)));
 }
 
 function applyMode(
@@ -143,8 +144,7 @@ function applyMode(
 	mode: ThinkingStepsMode,
 	options?: { persistSession?: boolean; announceScope?: ThinkingStepsCommandScope },
 ): void {
-	setCurrentThinkingScopeKey(ctx.cwd);
-	setThinkingStepsMode(mode, ctx.cwd);
+	setThinkingStepsMode(mode, sessionThinkingScopeKey(ctx));
 	if (options?.persistSession !== false) {
 		persistMode(pi, mode);
 	}
@@ -355,7 +355,7 @@ export default function thinkingStepsExtension(pi: ExtensionAPI): void {
 					if (action.type === "search") await openThinkingSearch(ctx, action.exportScope, action.query);
 					else if (action.type === "compare") await openThinkingComparison(ctx);
 					else if (action.type === "exports") await openThinkingExports(ctx, () => !autosaveRunning);
-					else notifyUser(ctx, thinkingDiagnostics(ctx, patchDiagnostics.get(ctx.cwd) ?? { status: ctx.mode === "tui" ? "not-started" : "native" }), "info");
+					else notifyUser(ctx, thinkingDiagnostics(ctx, patchDiagnostics.get(sessionThinkingScopeKey(ctx)) ?? { status: ctx.mode === "tui" ? "not-started" : "native" }), "info");
 				} catch (error) { notifyUser(ctx, safeReviewText(`Thinking ${action.type} failed: ${error instanceof Error ? error.message : String(error)}`), "warning"); }
 				return;
 			}
@@ -364,7 +364,7 @@ export default function thinkingStepsExtension(pi: ExtensionAPI): void {
 				catch (error) { notifyUser(ctx, `Thinking autosave settings failed: ${error instanceof Error ? error.message : String(error)}`, "warning"); }
 				return;
 			}
-			const degraded = isSessionDegraded(ctx.cwd);
+			const degraded = isSessionDegraded(sessionThinkingScopeKey(ctx));
 			if (action.type === "clear") {
 				try {
 					await clearThinkingStepsModePreference(action.scope, ctx.cwd);
@@ -413,11 +413,11 @@ export default function thinkingStepsExtension(pi: ExtensionAPI): void {
 	pi.registerShortcut(Key.alt("t"), {
 		description: "Cycle thinking view (collapsed, summary, expanded)",
 		handler: async (ctx) => {
-			if (isSessionDegraded(ctx.cwd)) {
+			if (isSessionDegraded(sessionThinkingScopeKey(ctx))) {
 				notifyUser(ctx, degradedSessionMessage(), "warning");
 				return;
 			}
-			const nextMode = cycleMode(getThinkingStepsMode(ctx.cwd));
+			const nextMode = cycleMode(getThinkingStepsMode(sessionThinkingScopeKey(ctx)));
 			applyMode(pi, ctx, nextMode, { announceScope: "session" });
 		},
 	});
@@ -435,7 +435,7 @@ export default function thinkingStepsExtension(pi: ExtensionAPI): void {
 		autosaveEpoch += 1;
 		rateMeter.reset();
 		rateStatus = undefined;
-		const activeScopeKey = setSessionScopeKey(ctx.cwd);
+		const activeScopeKey = setSessionScopeKey(sessionThinkingScopeKey(ctx));
 		clearActiveThinkingState(undefined, activeScopeKey);
 		patchDiagnostics.set(activeScopeKey, { status: ctx.mode === "tui" ? "not-started" : "native" });
 		if (ctx.mode === "tui") {
@@ -541,7 +541,7 @@ export default function thinkingStepsExtension(pi: ExtensionAPI): void {
 
 	pi.on("session_shutdown", async (_event, ctx) => {
 		autosaveEpoch += 1;
-		const activeScopeKey = setSessionScopeKey(ctx.cwd);
+		const activeScopeKey = setSessionScopeKey(sessionThinkingScopeKey(ctx));
 		clearActiveThinkingState(undefined, activeScopeKey);
 		clearThinkingMessageOwnership(activeScopeKey);
 		markSessionDegraded(activeScopeKey, false);

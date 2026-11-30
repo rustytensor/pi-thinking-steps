@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.17 - 2026-11-30
+
+- Isolate live modes, message state, and patch ownership by session ID within a shared project directory.
+
 ## 1.3.16 - 2026-11-30
 
 - Run the real renderer smoke test against isolated Pi 1.4.0 and 1.5.0 installations.

@@ -24,6 +24,7 @@ import {
 	getPatchInstallPromise,
 	getPatchRefCount,
 	getThinkingStepsMode,
+	resolveThinkingMessageScope,
 	resetThinkingStepsViewState,
 	setActiveThinkingState,
 	setCurrentThinkingScopeKey,
@@ -91,7 +92,7 @@ interface FakeExtensionContext {
 	mode: "tui" | "rpc" | "json" | "print";
 	cwd: string;
 	ui: FakeUI;
-	sessionManager: { getEntries(): FakeSessionEntry[] };
+	sessionManager: { getEntries(): FakeSessionEntry[]; getSessionId?(): string };
 }
 
 interface FakeExtensionAPI {
@@ -2727,6 +2728,36 @@ Capture concrete evidence for long-token wrapping and list continuation handling
 });
 
 describe("scope-aware runtime state", () => {
+	it("isolates two live sessions sharing a project directory", async () => {
+		const a = createExtensionHarness([], true, "/same-project");
+		const b = createExtensionHarness([], true, "/same-project");
+		a.ctx.sessionManager.getSessionId = () => "a";
+		b.ctx.sessionManager.getSessionId = () => "b";
+		const start = (h: typeof a) => getSingleHandler(h.pi, "session_start")({}, h.ctx);
+		const stop = (h: typeof a) => getSingleHandler(h.pi, "session_shutdown")({}, h.ctx);
+		let aStopped = false;
+		await start(a);
+		try {
+			await start(b);
+			try {
+				await a.pi.commands.get("thinking-steps")!.handler("collapsed", a.ctx);
+				await b.pi.commands.get("thinking-steps")!.handler("expanded", b.ctx);
+				const msgA = { role: "assistant", timestamp: 123 };
+				const msgB = { ...msgA };
+				for (const [h, message] of [[a, msgA], [b, msgB]] as const) {
+					await getSingleHandler(h.pi, "message_update")({ message, assistantMessageEvent: { type: "thinking_start", contentIndex: 0 } }, h.ctx);
+				}
+				const ownerB = resolveThinkingMessageScope(msgB);
+				assert.equal(getThinkingStepsMode(resolveThinkingMessageScope(msgA)), "collapsed");
+				assert.equal(getThinkingStepsMode(ownerB), "expanded");
+				await stop(a);
+				aStopped = true;
+				assert.equal(resolveThinkingMessageScope(msgB), ownerB);
+				assert.equal(getActiveThinkingState(123, ownerB).active, true);
+			} finally { await stop(b); }
+		} finally { if (!aStopped) await stop(a); }
+	});
+
 	it("renders components with the mode captured for their thinking scope", () => {
 		resetExtensionState("/scope-a");
 		setCurrentThinkingScopeKey("/scope-a");
