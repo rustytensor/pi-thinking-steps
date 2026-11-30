@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.18 - 2026-11-30
+
+- Allow garbage collection of superseded streaming snapshots while preserving live message ownership and shutdown invalidation.
+
 ## 1.3.17 - 2026-11-30
 
 - Isolate live modes, message state, and patch ownership by session ID within a shared project directory.

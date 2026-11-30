@@ -3,6 +3,7 @@ import "./review-autosave.test.js";
 import "./inspection.test.js";
 import "./rate.test.js";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { link, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -2877,6 +2878,26 @@ describe("scope-aware runtime state", () => {
 			assert.match(secondRender, /<b>Verify beta\.<\/b>/);
 			assert.doesNotMatch(secondRender, /<b>Inspect alpha\.<\/b>/);
 		}
+	});
+
+	it("lets the GC reclaim old streaming snapshots while the final message remains owned", () => {
+		// Run with an explicit GC and cross a job boundary: WeakRef targets survive their creation job.
+		execFileSync(process.execPath, ["--expose-gc", "--import", "tsx", "--input-type=module", "-e", `
+			import assert from "node:assert/strict";
+			import { recordThinkingMessageScope, resolveThinkingMessageScope } from "./state.ts";
+			const refs = [];
+			for (let i = 0; i < 1000; i++) {
+				const message = { timestamp: 123, text: String(i) };
+				refs.push(new WeakRef(message));
+				recordThinkingMessageScope(message, "owner");
+			}
+			const final = { timestamp: 123 };
+			recordThinkingMessageScope(final, "owner");
+			await new Promise(setImmediate);
+			global.gc();
+			assert.ok(refs.some(ref => !ref.deref()));
+			assert.equal(resolveThinkingMessageScope(final, "other"), "owner");
+		`]);
 	});
 
 	it("keeps reused message objects on their original lifecycle scope", async () => {

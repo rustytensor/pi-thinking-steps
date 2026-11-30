@@ -19,7 +19,7 @@ interface ThinkingStepsGlobalState {
 	lastActiveByScopeKey: Record<string, ActiveThinkingState>;
 	refreshToggleByScope: Record<string, boolean>;
 	messageScopeByObject: WeakMap<object, string>;
-	messageObjectsByScope: Record<string, Set<object>>;
+	messageObjectsByScope: Record<string, WeakSet<object>>;
 	messageScopeByTimestamp: Record<string, string>;
 	patchReleases: PatchRelease[];
 	patchReleasesByScope: Record<string, PatchRelease[]>;
@@ -123,8 +123,11 @@ function ensureGlobalStateShape(state: ThinkingStepsGlobalState & LegacyThinking
 		? Object.fromEntries(Object.entries(state.refreshToggleByScope).map(([scopeKey, enabled]) => [normalizeThinkingScopeKey(scopeKey), enabled === true]))
 		: {};
 	const messageScopeByObject = state.messageScopeByObject instanceof WeakMap ? state.messageScopeByObject as WeakMap<object, string> : new WeakMap<object, string>();
-	const messageObjectsByScope: Record<string, Set<object>> = isRecord(state.messageObjectsByScope)
-		? Object.fromEntries(Object.entries(state.messageObjectsByScope).map(([scopeKey, messages]) => [normalizeThinkingScopeKey(scopeKey), messages instanceof Set ? messages as Set<object> : new Set<object>()]))
+	const messageObjectsByScope: Record<string, WeakSet<object>> = isRecord(state.messageObjectsByScope)
+		? Object.fromEntries(Object.entries(state.messageObjectsByScope as Record<string, unknown>).map(([scopeKey, messages]) => [
+			normalizeThinkingScopeKey(scopeKey),
+			messages instanceof WeakSet ? messages : new WeakSet<object>(messages instanceof Set ? messages : []),
+		]))
 		: {};
 	const messageScopeByTimestamp: Record<string, string> = isRecord(state.messageScopeByTimestamp)
 		? Object.fromEntries(Object.entries(state.messageScopeByTimestamp).filter((entry): entry is [string, string] => typeof entry[1] === "string").map(([messageTimestamp, scopeKey]) => [messageTimestamp, normalizeThinkingScopeKey(scopeKey)]))
@@ -141,7 +144,7 @@ function ensureGlobalStateShape(state: ThinkingStepsGlobalState & LegacyThinking
 		activeByScopeKey[scopeKey] ??= {};
 		lastActiveByScopeKey[scopeKey] ??= { active: false };
 		refreshToggleByScope[scopeKey] ??= false;
-		messageObjectsByScope[scopeKey] ??= new Set<object>();
+		messageObjectsByScope[scopeKey] ??= new WeakSet<object>();
 		patchReleasesByScope[scopeKey] ??= [];
 	}
 
@@ -184,7 +187,7 @@ const globalState = (() => {
 		lastActiveByScopeKey: { [DEFAULT_SCOPE_KEY]: { active: false } },
 		refreshToggleByScope: {},
 		messageScopeByObject: new WeakMap<object, string>(),
-		messageObjectsByScope: { [DEFAULT_SCOPE_KEY]: new Set<object>() },
+		messageObjectsByScope: { [DEFAULT_SCOPE_KEY]: new WeakSet<object>() },
 		messageScopeByTimestamp: {},
 		patchReleases: [],
 		patchReleasesByScope: {},
@@ -208,7 +211,7 @@ function ensureScopeState(scopeKey: string): void {
 		globalState.refreshToggleByScope[scopeKey] = false;
 	}
 	if (!(scopeKey in globalState.messageObjectsByScope)) {
-		globalState.messageObjectsByScope[scopeKey] = new Set<object>();
+		globalState.messageObjectsByScope[scopeKey] = new WeakSet<object>();
 	}
 	if (!(scopeKey in globalState.patchReleasesByScope)) {
 		globalState.patchReleasesByScope[scopeKey] = [];
@@ -314,11 +317,16 @@ export function takeThinkingPatchRelease(scopeKey: string): PatchRelease | undef
 	return globalState.patchReleasesByScope[normalizedScopeKey]!.pop();
 }
 
+function liveObjectScope(message: object): string | undefined {
+	const scope = globalState.messageScopeByObject.get(message);
+	return scope && globalState.messageObjectsByScope[scope]?.has(message) ? scope : undefined;
+}
+
 export function recordThinkingMessageScope(message: object, scopeKey?: string): void {
 	const requestedScopeKey = normalizeThinkingScopeKey(scopeKey ?? globalState.currentScopeKey);
 	ensureScopeState(requestedScopeKey);
 
-	const existingScopeKey = globalState.messageScopeByObject.get(message);
+	const existingScopeKey = liveObjectScope(message);
 	const normalizedScopeKey = existingScopeKey ?? requestedScopeKey;
 	ensureScopeState(normalizedScopeKey);
 	if (!existingScopeKey) {
@@ -335,7 +343,7 @@ export function recordThinkingMessageScope(message: object, scopeKey?: string): 
 }
 
 export function resolveThinkingMessageScope(message: object, fallbackScopeKey?: string): string {
-	const objectScopeKey = globalState.messageScopeByObject.get(message);
+	const objectScopeKey = liveObjectScope(message);
 	if (objectScopeKey) {
 		ensureScopeState(objectScopeKey);
 		return objectScopeKey;
@@ -361,11 +369,8 @@ export function clearThinkingMessageOwnership(scopeKey?: string): void {
 	if (scopeKey !== undefined) {
 		const normalizedScopeKey = normalizeThinkingScopeKey(scopeKey);
 		ensureScopeState(normalizedScopeKey);
-		const ownedMessages = globalState.messageObjectsByScope[normalizedScopeKey] ?? new Set<object>();
-		for (const message of ownedMessages) {
-			globalState.messageScopeByObject.delete(message);
-		}
-		globalState.messageObjectsByScope[normalizedScopeKey] = new Set<object>();
+		// Replacing the membership set invalidates this scope without enumerating (or retaining) messages.
+		globalState.messageObjectsByScope[normalizedScopeKey] = new WeakSet<object>();
 		for (const [messageTimestamp, ownerScopeKey] of Object.entries(globalState.messageScopeByTimestamp)) {
 			if (ownerScopeKey === normalizedScopeKey) {
 				delete globalState.messageScopeByTimestamp[messageTimestamp];
@@ -375,7 +380,7 @@ export function clearThinkingMessageOwnership(scopeKey?: string): void {
 	}
 
 	globalState.messageScopeByObject = new WeakMap<object, string>();
-	globalState.messageObjectsByScope = { [DEFAULT_SCOPE_KEY]: new Set<object>() };
+	globalState.messageObjectsByScope = { [DEFAULT_SCOPE_KEY]: new WeakSet<object>() };
 	globalState.messageScopeByTimestamp = {};
 }
 
