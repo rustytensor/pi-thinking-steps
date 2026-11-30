@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { deriveThinkingSteps, summarizeThinkingText } from "../parse.js";
+import { deriveThinkingSteps, splitSummarySentences, summarizeThinkingText } from "../parse.js";
 import { renderThinkingStepsLines } from "../render.js";
 import type { ThinkingThemeLike } from "../types.js";
 
@@ -76,6 +76,12 @@ describe("summarizer challenger regressions", () => {
 		);
 		assert.match(summary, /Inspect parse\.ts and render\.ts|parse\.ts/i);
 		assert.doesNotMatch(summary, /passed|succeeded/i);
+	});
+
+	it("keeps thousands of path-bearing sentences intact without placeholder collisions", () => {
+		const sentences = Array.from({ length: 4000 }, (_, i) => `Inspect src/file_${i}.test.ts.`);
+		sentences.unshift("Keep __PI_THINKING_PATH_0__ literal!");
+		assert.deepEqual(splitSummarySentences(sentences.join(" ")), sentences);
 	});
 
 	it("preserves underscore-heavy file paths during summary compression", () => {

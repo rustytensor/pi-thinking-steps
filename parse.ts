@@ -349,23 +349,13 @@ function isNoiseLine(value: string): boolean {
 	return !normalizedLine || PURE_TIMESTAMP_RE.test(normalizedLine) || SEPARATOR_RE.test(normalizedLine) || SPINNER_STATUS_RE.test(normalizedLine);
 }
 
-function splitSummarySentences(value: string): string[] {
-	const placeholders = new Map<string, string>();
-	const protectedValue = value.replace(PATH_TOKEN_RE, (match) => {
-		const token = `__PI_THINKING_PATH_${placeholders.size}__`;
-		placeholders.set(token, match);
-		return token;
-	});
-
-	return (protectedValue.match(/[^.!?\n]+(?:[.!?]+|$)/g) ?? [protectedValue])
-		.map((sentence) => {
-			let restored = sentence.trim();
-			for (const [token, original] of placeholders) {
-				restored = restored.replaceAll(token, original);
-			}
-			return restored;
-		})
-		.filter(Boolean);
+export function splitSummarySentences(value: string): string[] {
+	// Mask path punctuation without changing UTF-16 offsets. Slice from the
+	// original, rather than trying every path replacement on every sentence.
+	const masked = value.replace(PATH_TOKEN_RE, path => path.replaceAll(".", "_"));
+	const sentences = Array.from(masked.matchAll(/[^.!?\n]+(?:[.!?]+|$)/g), match =>
+		value.slice(match.index, match.index + match[0].length).trim()).filter(Boolean);
+	return sentences.length ? sentences : [value.trim()].filter(Boolean);
 }
 
 const CLAUSE_BOUNDARY_COMMA_RE = /,\s+(?=(?:then|but|so|however|therefore|while|which|because|and then|next|perhaps|possibly)\b)/i;

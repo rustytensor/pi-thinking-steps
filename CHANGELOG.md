@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.20 - 2026-11-30
+
+- Avoid quadratic path restoration when summarizing long file-heavy responses (investigation of #5).
+
 ## 1.3.19 - 2026-11-30
 
 - Render a message’s thinking panel with its owning session’s theme, even when other sessions share the host renderer.
