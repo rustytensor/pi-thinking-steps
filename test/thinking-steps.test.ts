@@ -758,6 +758,21 @@ describe("renderThinkingStepsLines", () => {
 		assert.ok(!joined.includes("**refreshes**"));
 	});
 
+	it("preserves narrow header text instead of clipping wrapped fragments", () => {
+		const text = "ABCDEFGHIJKLMN界界";
+		const steps = deriveThinkingSteps([{ contentIndex: 0, text: "Body." }]);
+		steps[0]!.summary = text;
+		for (const mode of ["collapsed", "summary", "expanded"] as const) {
+			for (const width of [2, 5, 8, 16, 19, 22]) {
+				const lines = renderThinkingStepsLines(createAnsiTheme(), width, { mode, steps, isActive: true, activeStepId: steps[0]!.id, nowMs: 180 });
+				assert.ok(lines.every(line => visibleWidth(line) <= width));
+				const letters = lines.map(stripAnsi).join("").replace(/Thinking/g, "").replace(/[^A-N界]/gu, "");
+				assert.ok(letters.includes(text), `${mode} at width ${width}: ${lines.join("\n")}`);
+				if (mode === "collapsed") assert.ok(stripAnsi(lines.at(-1)!).endsWith("•"));
+			}
+		}
+	});
+
 	it("preserves expanded body characters at width eight", () => {
 		const lines = renderThinkingStepsLines(theme, 8, { mode: "expanded", steps: deriveThinkingSteps([{ contentIndex: 0, text: "abcdefgh" }]), isActive: false, activeStepId: undefined });
 		assert.equal(lines.slice(-2).map((line) => stripAnsi(line).trim()).join(""), "abcdefgh");

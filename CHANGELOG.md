@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.31 - 2026-11-30
+
+- Preserve summary characters on narrow terminals by wrapping headers to the available columns instead of clipping each wrapped line.
+
 ## 1.3.30 - 2026-11-30
 
 - Keep “if” and “whether” continuations attached to the preceding unpunctuated line so a possible build failure is not reported as confirmed.

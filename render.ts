@@ -109,16 +109,18 @@ function wrapStepHeader(theme: ThinkingThemeLike, width: number, step: DerivedTh
 	const connectorColor = active ? "accent" : "muted";
 	const icon = theme.fg(roleColor(step.role), step.icon);
 	const prefix = `${theme.fg(connectorColor, connector)} ${icon} `;
-	const continuationPrefix = " ".repeat(visibleWidth(`${connector} ${step.icon} `));
+	const prefixWidth = visibleWidth(prefix);
+	const showPrefix = width - prefixWidth >= 2;
+	const continuationPrefix = showPrefix ? " ".repeat(prefixWidth) : "";
 	const renderedSummary = renderThinkingInlineMarkup(theme, step.summary);
 	const summaryText = active ? theme.bold(renderedSummary) : renderedSummary;
-	const wrappedSummary = wrapTextWithAnsi(summaryText, Math.max(8, width - visibleWidth(prefix)));
+	const wrappedSummary = wrapTextWithAnsi(summaryText, Math.max(1, showPrefix ? width - prefixWidth : width));
 	if (wrappedSummary.length === 0) {
 		return [truncateToWidth(prefix, width, "")];
 	}
 
 	return wrappedSummary.map((line, index) =>
-		truncateToWidth(`${index === 0 ? prefix : continuationPrefix}${line}`, width, ""),
+		truncateToWidth(`${index === 0 && showPrefix ? prefix : continuationPrefix}${line}`, width, ""),
 	);
 }
 
@@ -160,8 +162,8 @@ function wrapCollapsedSummaryText(theme: ThinkingThemeLike, text: string, firstW
 
 	const lines: string[] = [];
 	let current = "";
-	let currentWidth = Math.max(8, firstWidth);
-	const continuationLineWidth = () => Math.max(8, continuationWidth);
+	let currentWidth = Math.max(1, firstWidth);
+	const continuationLineWidth = () => Math.max(1, continuationWidth);
 
 	for (const word of words) {
 		let pending = word;
@@ -221,6 +223,13 @@ function renderCollapsed(theme: ThinkingThemeLike, width: number, steps: Derived
 	const activityWidth = visibleWidth(activitySuffix);
 	const prefix = `${theme.fg("muted", "│")} ${theme.fg("dim", label)} ${icon} `;
 	const continuationPrefix = `${theme.fg("muted", "│")} ${" ".repeat(visibleWidth(`${label} ${step.icon} `))}`;
+	// If the chrome leaves no room for a wide character, give the summary
+	// the full row and put the activity marker on its own line.
+	if (width - visibleWidth(prefix) - activityWidth < 2) {
+		const text = renderThinkingInlineMarkup(theme, step.summary);
+		return [...wrapTextWithAnsi(text, Math.max(1, width)), activity]
+			.map(line => truncateToWidth(line, width, ""));
+	}
 	const summaryLines = wrapCollapsedSummaryText(
 		theme,
 		step.summary,
