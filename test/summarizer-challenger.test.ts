@@ -86,6 +86,13 @@ describe("summarizer challenger regressions", () => {
 		assert.doesNotMatch(step!.summary, /call\(\)/);
 	});
 
+	it("does not promote a wrapped conditional to a confirmed failure", () => {
+		const [wrapped] = deriveThinkingSteps([{ contentIndex: 0, text: "Build failed\nif the log is accurate." }]);
+		const [single] = deriveThinkingSteps([{ contentIndex: 0, text: "Build failed if the log is accurate." }]);
+		assert.equal(wrapped?.hasExplicitFailure, false);
+		assert.equal(wrapped?.summary, single?.summary);
+	});
+
 	it("retains unpunctuated lines, including outcomes before the final sentence", () => {
 		const longLine = "inspect result ".repeat(3200).trimEnd();
 		assert.deepEqual(splitSummarySentences(longLine + "\nBuild failed\nInspect src/file.ts."), [longLine, "Build failed", "Inspect src/file.ts."]);

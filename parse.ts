@@ -843,7 +843,9 @@ function extractThinkingSummaryEvents(text: string): ThinkingSummaryEvent[] {
 	const raw = normalizeNewlines(text).trim();
 	if (!raw) return [];
 
-	const sentences = splitSummarySentences(raw)
+	// A soft line break before a condition does not end the claim it qualifies.
+	const prose = raw.replace(/([^.!?\s])[^\S\n]*\n[ \t]*(?=(?:if|whether)\b)/gi, "$1 ");
+	const sentences = splitSummarySentences(prose)
 		.map((sentence) => normalizeSummaryEventText(sentence))
 		.filter(Boolean);
 

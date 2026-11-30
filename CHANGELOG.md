@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.30 - 2026-11-30
+
+- Keep “if” and “whether” continuations attached to the preceding unpunctuated line so a possible build failure is not reported as confirmed.
+
 ## 1.3.29 - 2026-11-30
 
 - Reuse unchanged expanded rows across streamed updates; resize, active-step, last-step, and theme changes still refresh the affected rows (#5).
