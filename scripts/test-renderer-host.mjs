@@ -45,6 +45,7 @@ try {
 	const component = new host.AssistantMessageComponent(undefined, false, undefined, "Thinking...", 1, [transform], "fixture-entry", "2026-11-04T12:00:00.000Z");
 	const output = () => component.render(80).map(stripVTControlCharacters).join("\n");
 	component.updateContent(input, true);
+	assert.match(output(), /Thinking Steps · Summary/);
 	assert.match(output(), /Check two plus two/);
 	assert.match(output(), /Four\./);
 	assert.equal(contexts.at(-1).isStreaming, true);

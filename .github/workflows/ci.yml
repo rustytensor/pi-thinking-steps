@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        pi: ["1.4.0", "1.5.0"]
+        pi: ["0.84.3", "1.4.0", "1.5.0"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

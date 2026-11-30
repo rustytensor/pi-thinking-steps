@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.22 - 2026-11-30
+
+- Test the Pi 0.84.3 renderer and require the extension-specific panel, not merely native thinking text (#8).
+
 ## 1.3.21 - 2026-11-30
 
 - Reuse unchanged thinking panels during answer streaming and defer derivation until paint, reducing synchronous UI work (#5).
