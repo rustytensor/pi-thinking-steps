@@ -3,7 +3,7 @@ import "./review-autosave.test.js";
 import "./inspection.test.js";
 import "./rate.test.js";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { link, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -1215,6 +1215,20 @@ describe("thinkingStepsExtension persistence", () => {
 			{ value: "project expanded", label: "expanded" },
 			{ value: "project clear", label: "clear" },
 		]);
+	});
+
+	it("replaces the preference without overwriting readers of the old file", async () => {
+		await withPersistenceEnvironment(async ({ cwd }) => {
+			const { pi, ctx } = createExtensionHarness([], true, cwd);
+			const command = pi.commands.get("thinking-steps")!;
+			await command.handler("project expanded", ctx);
+			const path = join(cwd, ".pi", "thinking-steps.json");
+			const prior = join(cwd, "prior.json");
+			await link(path, prior);
+			await command.handler("project collapsed", ctx);
+			assert.equal(JSON.parse(await readFile(prior, "utf8")).mode, "expanded");
+			assert.equal(JSON.parse(await readFile(path, "utf8")).mode, "collapsed");
+		});
 	});
 
 	it("restores session, project, and global defaults in precedence order", async () => {

@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { parseThinkingMode } from "./parse.js";
@@ -52,7 +52,14 @@ async function readModeFromFile(path: string): Promise<ThinkingStepsMode | undef
 async function writeModeToFile(path: string, mode: ThinkingStepsMode): Promise<void> {
 	try {
 		await mkdir(dirname(path), { recursive: true });
-		await writeFile(path, `${JSON.stringify({ mode }, null, 2)}\n`, "utf8");
+		const temp = await mkdtemp(join(dirname(path), ".thinking-steps-"));
+		try {
+			const file = join(temp, PREFERENCE_FILE_NAME);
+			await writeFile(file, `${JSON.stringify({ mode }, null, 2)}\n`, { mode: 0o600 });
+			await rename(file, path);
+		} finally {
+			await rm(temp, { recursive: true, force: true });
+		}
 	} catch (error) {
 		throw new Error(`Failed to save thinking view preference at ${path}: ${errorMessage(error)}`);
 	}

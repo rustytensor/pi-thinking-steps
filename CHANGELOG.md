@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.6 - 2026-11-30
+
+- Write the new preference privately beside the destination and rename it into place only after writing succeeds.
+
 ## 1.3.5 - 2026-11-30
 
 - Use the same checked deletion plan for automatic retention and user-confirmed deletion, including revalidation of the marker and file identities.
