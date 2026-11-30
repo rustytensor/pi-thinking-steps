@@ -221,7 +221,7 @@ export function splitThinkingIntoStepTexts(text: string): string[] {
 	if (!normalized) return [];
 
 	const paragraphChunks = normalized
-		.split(/\n{2,}/)
+		.split(/\n(?:[ \t]*\n)+/)
 		.map((chunk) => chunk.trim())
 		.filter(Boolean);
 

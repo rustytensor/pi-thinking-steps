@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.12 - 2026-11-30
+
+- Blank lines containing spaces or tabs now separate prose steps just like empty lines.
+
 ## 1.3.11 - 2026-11-30
 
 - Keep expanded body text on continuation lines instead of truncating it on narrow terminals.

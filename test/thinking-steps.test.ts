@@ -239,6 +239,13 @@ async function withPersistenceEnvironment<T>(
 }
 
 describe("deriveThinkingSteps", () => {
+	it("accepts whitespace-only paragraph separators", () => {
+		for (const space of ["", " ", "\t", " \t"]) {
+			const steps = deriveThinkingSteps([{ contentIndex: 0, text: "Inspect the manifest.\n" + space + "\nRun the tests." }]);
+			assert.deepEqual(steps.map((step) => step.body), ["Inspect the manifest.", "Run the tests."]);
+		}
+	});
+
 	it("splits paragraphs and list items into meaningful steps", () => {
 		const steps = deriveThinkingSteps([
 			{
