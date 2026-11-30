@@ -96,6 +96,8 @@ describe("verbatim, search, and branch comparison", () => {
 			assert.equal(searchThinkingReview(data, "REDACTED_PRIVATE").matches.length, 0);
 			assert.equal(searchThinkingReview(data, "SIGNATURE_PRIVATE").matches.length, 0);
 			assert.equal(searchThinkingReview(data, " ").matches.length, 0);
+			assert.equal(searchThinkingReview(data, "  [a]. ").matches.length, 0);
+			assert.equal(searchThinkingReview(data, " [a]. ").matches.length, 1);
 			assert.equal(searchThinkingReview(data, "a", 1).truncated, true);
 			assert.throws(() => searchThinkingReview(data, "a", 0), /limit/);
 			const test = harness(manager); const before = manager.buildSessionContext();

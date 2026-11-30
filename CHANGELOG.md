@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.8 - 2026-11-30
+
+- Treat surrounding spaces in a nonblank review search as part of the search text.
+
 ## 1.3.7 - 2026-11-30
 
 - Switching from an empty session average to an unmeasured last reply clears the footer.

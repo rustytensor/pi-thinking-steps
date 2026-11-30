@@ -6,9 +6,9 @@ import type { ThinkingExportNode, ThinkingExportScope, ThinkingExportSnapshot, T
 
 export function searchThinkingReview(snapshot: ThinkingExportSnapshot, query: string, limit = 200): { matches: ThinkingReviewMatch[]; truncated: boolean } {
 	if (!Number.isInteger(limit) || limit < 1 || limit > 1000) throw new Error("Invalid thinking search result limit.");
-	const needle = query.trim();
+	const needle = query;
 	const matches: ThinkingReviewMatch[] = [];
-	if (!needle) return { matches, truncated: false };
+	if (!needle.trim()) return { matches, truncated: false };
 	const pattern = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu");
 	for (const node of snapshot.nodes) {
 		const fields: Array<{ field: ThinkingReviewMatch["field"]; text: string; contentIndex?: number }> = [];
