@@ -298,6 +298,7 @@ describe("deriveThinkingSteps", () => {
 		const steps = deriveThinkingSteps([{ contentIndex: 2, text: "", redacted: true }]);
 		assert.equal(steps.length, 1);
 		assert.equal(steps[0]?.summary, "Reasoning is hidden by the provider.");
+		assert.deepEqual(deriveThinkingSteps([{ contentIndex: 2, text: "opaque provider data", redacted: true }]), steps);
 	});
 });
 

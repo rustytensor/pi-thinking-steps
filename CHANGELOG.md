@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2 - 2026-11-30
+
+- Always show the hidden placeholder for provider-redacted reasoning, including nonempty blocks.
+
 ## 1.3.1 - 2026-11-30
 
 - Keep measured streaming token rates when a final usage record contains only zero counts.

@@ -1104,7 +1104,7 @@ export function iconForThinkingRole(role: ThinkingSemanticRole): string {
 export function deriveThinkingSteps(blocks: ThinkingSourceBlock[]): DerivedThinkingStep[] {
 	const steps: DerivedThinkingStep[] = [];
 	blocks.forEach((block, blockIndex) => {
-		if (block.redacted && !block.text.trim()) {
+		if (block.redacted) {
 			const summary = "Reasoning is hidden by the provider.";
 			steps.push({
 				id: `${block.contentIndex}-0`,
