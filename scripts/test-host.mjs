@@ -6,6 +6,9 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { stripVTControlCharacters } from "node:util";
 
+const root = await mkdtemp(join(tmpdir(), "thinking-steps-host-"));
+// This is a standalone smoke process: isolate host and extension preferences before importing either.
+process.env.HOME = root;
 const hostRoot = resolve(process.env.PI_TEST_HOST_PACKAGE ?? "node_modules/@earendil-works/pi-coding-agent");
 const bundled = existsSync(join(hostRoot, "dist/bundle/index.js"));
 process.env.PI_PACKAGE_DIR = hostRoot;
@@ -15,7 +18,6 @@ host.initTheme("dark", true);
 const original = host.AssistantMessageComponent.prototype.updateContent;
 const deepOriginal = deep.AssistantMessageComponent.prototype.updateContent;
 if (bundled) assert.notEqual(host.AssistantMessageComponent, deep.AssistantMessageComponent);
-const root = await mkdtemp(join(tmpdir(), "thinking-steps-host-"));
 const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
 let extension;
 let ctx;

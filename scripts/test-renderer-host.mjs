@@ -6,12 +6,14 @@ import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { stripVTControlCharacters } from "node:util";
 
+const root = await mkdtemp(join(tmpdir(), "thinking-renderer-"));
+// This is a standalone smoke process: isolate host and extension preferences before importing either.
+process.env.HOME = root;
 const hostRoot = resolve(process.env.PI_TEST_HOST_PACKAGE ?? "node_modules/@earendil-works/pi-coding-agent");
 process.env.PI_PACKAGE_DIR = hostRoot;
 const entry = existsSync(join(hostRoot, "dist/bundle/index.js")) ? "dist/bundle/index.js" : "dist/index.js";
 const host = await import(pathToFileURL(join(hostRoot, entry)).href);
 host.initTheme("dark", true);
-const root = await mkdtemp(join(tmpdir(), "thinking-renderer-"));
 const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
 const original = host.AssistantMessageComponent.prototype.updateContent;
 let extension;

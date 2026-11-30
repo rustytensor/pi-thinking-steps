@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.15 - 2026-11-30
+
+- Both host smoke processes now load the host and extension with a temporary home directory.
+
 ## 1.3.14 - 2026-11-30
 
 - Fail host validation if exports or review actions add unexpected model-visible messages.
