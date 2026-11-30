@@ -1,8 +1,10 @@
-import { lstat, readFile, readdir, rmdir, unlink } from "node:fs/promises";
+import { lstat, open, readdir } from "node:fs/promises";
+import { constants } from "node:fs";
+import { deleteThinkingExport, prepareThinkingExportDeletion } from "./archives.js";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import type { ExtensionAPI, ExtensionContext, SessionEntry } from "@earendil-works/pi-coding-agent";
 import { buildThinkingExport, saveThinkingExport } from "./export.js";
-import type { ThinkingAutosaveSettings } from "./types.js";
+import type { ThinkingAutosaveSettings, ThinkingExportAttachment, ThinkingExportDeletionPlan } from "./types.js";
 
 export const THINKING_AUTOSAVE_ENTRY = "thinking-steps.autosave";
 
@@ -40,7 +42,7 @@ export async function pruneThinkingAutoExports(sessionFile: string, sessionId: s
 	if (!isAbsolute(sessionFile) || !Number.isInteger(keep) || keep < 1 || keep > 50) throw new Error("Invalid automatic export retention options.");
 	const parent = dirname(sessionFile);
 	const prefix = `${basename(sessionFile)}.thinking-steps-auto-`;
-	const candidates: Array<{ path: string; files: string[]; modified: number; ino: number; dev: number }> = [];
+	const candidates: Array<{ path: string; attachment: ThinkingExportAttachment; plan: ThinkingExportDeletionPlan; modified: number }> = [];
 	for (const entry of await readdir(parent, { withFileTypes: true })) {
 		if (!entry.name.startsWith(prefix) || !/^[A-Za-z0-9]{6}$/.test(entry.name.slice(prefix.length))) continue;
 		const path = join(parent, entry.name);
@@ -53,25 +55,30 @@ export async function pruneThinkingAutoExports(sessionFile: string, sessionId: s
 				throw new Error(`Refusing retention cleanup of unexpected content in ${path}`);
 			}
 		}
-		const marker = JSON.parse(await readFile(join(path, "autosave.json"), "utf8")) as { schemaVersion?: unknown; sessionId?: unknown; files?: unknown } | null;
+		const handle = await open(join(path, "autosave.json"), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+		let marker: { schemaVersion?: unknown; sessionId?: unknown; files?: unknown } | null;
+		try {
+			const stat = await handle.stat();
+			if (!stat.isFile() || stat.size > 4096) throw new Error(`Invalid autosave ownership marker in ${path}`);
+			marker = JSON.parse(await handle.readFile("utf8"));
+		} finally { await handle.close(); }
 		if (!marker || typeof marker !== "object") throw new Error(`Invalid autosave ownership marker in ${path}`);
 		if (marker.sessionId !== sessionId) continue;
 		if (marker.schemaVersion !== 1 || !Array.isArray(marker.files) || marker.files.length < 1 || marker.files.length > 2
 			|| !marker.files.every((file: unknown) => file === "thinking-steps.json" || file === "thinking-steps.md")
 			|| new Set(marker.files).size !== marker.files.length
 			|| !files.every((file) => file === "autosave.json" || (marker.files as string[]).includes(file))) throw new Error(`Invalid autosave ownership marker in ${path}`);
-		candidates.push({ path, files, modified: info.mtimeMs, ino: info.ino, dev: info.dev });
+		const attachment: ThinkingExportAttachment = {
+			schemaVersion: 1, sessionId, exportedAt: "", leafId: null, automatic: true,
+			files: marker.files.map((name: string) => ({ format: name.endsWith(".json") ? "json" : "markdown", path: join(path, name) })),
+		};
+		const plan = await prepareThinkingExportDeletion(attachment, sessionFile, sessionId);
+		if (!plan) throw new Error(`Autosave directory changed before retention: ${path}`);
+		candidates.push({ path, attachment, plan, modified: info.mtimeMs });
 	}
 	candidates.sort((a, b) => a.path === newestDirectory ? -1 : b.path === newestDirectory ? 1 : b.modified - a.modified || a.path.localeCompare(b.path));
 	for (const candidate of candidates.slice(keep)) {
-		const info = await lstat(candidate.path);
-		if (!info.isDirectory() || info.ino !== candidate.ino || info.dev !== candidate.dev) throw new Error(`Autosave directory changed during retention: ${candidate.path}`);
-		const files = await readdir(candidate.path);
-		if (files.length !== candidate.files.length || !files.every((file) => candidate.files.includes(file))) throw new Error(`Autosave files changed during retention: ${candidate.path}`);
-		for (const file of files) if (!(await lstat(join(candidate.path, file))).isFile()) throw new Error(`Autosave file changed during retention: ${join(candidate.path, file)}`);
-		for (const file of files.filter((file) => file !== "autosave.json")) await unlink(join(candidate.path, file));
-		await unlink(join(candidate.path, "autosave.json"));
-		await rmdir(candidate.path);
+		await deleteThinkingExport(candidate.attachment, sessionFile, sessionId, candidate.plan);
 	}
 }
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.5 - 2026-11-30
+
+- Use the same checked deletion plan for automatic retention and user-confirmed deletion, including revalidation of the marker and file identities.
+
 ## 1.3.4 - 2026-11-30
 
 - Prune verified automatic exports even when a listed export file was moved or removed.
