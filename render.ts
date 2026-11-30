@@ -355,7 +355,8 @@ function renderThinkingDisplayLine(theme: ThinkingThemeLike, text: string): stri
 }
 
 function renderWrappedRawText(theme: ThinkingThemeLike, text: string, width: number, prefix: string): string[] {
-	const innerWidth = Math.max(8, width - visibleWidth(prefix));
+	if (width <= visibleWidth(prefix)) prefix = "";
+	const innerWidth = Math.max(1, width - visibleWidth(prefix));
 	const sanitizedText = sanitizeThinkingText(text);
 	const rawLines = sanitizedText.replace(/\t/g, "    " ).split("\n");
 	const rendered: string[] = [];

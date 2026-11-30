@@ -714,6 +714,12 @@ describe("renderThinkingStepsLines", () => {
 		assert.ok(!joined.includes("**refreshes**"));
 	});
 
+	it("preserves expanded body characters at width eight", () => {
+		const lines = renderThinkingStepsLines(theme, 8, { mode: "expanded", steps: deriveThinkingSteps([{ contentIndex: 0, text: "abcdefgh" }]), isActive: false, activeStepId: undefined });
+		assert.equal(lines.slice(-2).map((line) => stripAnsi(line).trim()).join(""), "abcdefgh");
+		assert.ok(lines.every((line) => visibleWidth(line) <= 8));
+	});
+
 	it("expanded mode renders full step details with cleaner continuation pipes", () => {
 		const lines = renderThinkingStepsLines(theme, 64, {
 			mode: "expanded",

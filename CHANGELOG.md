@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.11 - 2026-11-30
+
+- Keep expanded body text on continuation lines instead of truncating it on narrow terminals.
+
 ## 1.3.10 - 2026-11-30
 
 - Unloading Thinking Steps no longer overwrites another extension’s replacement renderer.
