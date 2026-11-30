@@ -2,6 +2,7 @@ import type { Component } from "@earendil-works/pi-tui";
 import { hyperlink, Text, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { isAbsolute } from "node:path";
 import { pathToFileURL } from "node:url";
+import { inlineSegments, type InlineSegment } from "./inline.js";
 import { deriveThinkingSteps } from "./parse.js";
 import { getActiveThinkingState, getCurrentThinkingScopeKey, getThinkingStepsMode } from "./state.js";
 import type { DerivedThinkingStep, ThinkingExportAttachment, ThinkingSemanticRole, ThinkingSourceBlock, ThinkingThemeLike } from "./types.js";
@@ -74,12 +75,7 @@ function pulseGlyph(theme: ThinkingThemeLike, nowMs: number): string {
 	return frames[frame] ?? frames[0]!;
 }
 
-type InlineSegmentStyle = "plain" | "bold" | "code";
 
-interface InlineSegment {
-	text: string;
-	style: InlineSegmentStyle;
-}
 
 function sanitizeThinkingText(text: string): string {
 	return text
@@ -92,25 +88,7 @@ function sanitizeThinkingText(text: string): string {
 }
 
 function parseThinkingInlineSegments(text: string): InlineSegment[] {
-	const sanitized = sanitizeThinkingText(text);
-	const segments: InlineSegment[] = [];
-	const markerRe = /(\*\*|__)(?=\S)([\s\S]*?\S)\1|`([^`]+)`|(?<![\w/.-])\*(?!\*)(?=\S)([\s\S]*?\S)(?<!\*)\*(?![\w/.-])|(?<![\w/.-])_(?!_)(?=\S)([\s\S]*?\S)(?<!_)_(?![\w/.-])/g;
-	let lastIndex = 0;
-	for (const match of sanitized.matchAll(markerRe)) {
-		const markerIndex = match.index ?? 0;
-		if (markerIndex > lastIndex) {
-			segments.push({ text: sanitized.slice(lastIndex, markerIndex), style: "plain" });
-		}
-		if (match[2]) segments.push({ text: match[2], style: "bold" });
-		if (match[3]) segments.push({ text: match[3], style: "code" });
-		if (match[4]) segments.push({ text: match[4], style: "plain" });
-		if (match[5]) segments.push({ text: match[5], style: "plain" });
-		lastIndex = markerIndex + match[0].length;
-	}
-	if (lastIndex < sanitized.length) {
-		segments.push({ text: sanitized.slice(lastIndex), style: "plain" });
-	}
-	return segments;
+	return inlineSegments(sanitizeThinkingText(text));
 }
 
 function renderThinkingInlineSegment(theme: ThinkingThemeLike, segment: InlineSegment): string {

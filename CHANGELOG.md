@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.27 - 2026-11-30
+
+- Parse incomplete inline Markdown without rescanning the same suffix for every unclosed delimiter in a streamed step (#5).
+
 ## 1.3.26 - 2026-11-30
 
 - Keep role inference linear for long lines containing repeated “list” or “describe” cues (#5).

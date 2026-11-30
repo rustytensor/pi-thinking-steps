@@ -8,6 +8,7 @@ import { link, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { inlineSegments } from "../inline.js";
 import { deriveThinkingSteps, iconForThinkingRole, inferThinkingRole, parseThinkingMode, summarizeThinkingText } from "../parse.js";
 import {
 	assertPatchableAssistantMessageComponent,
@@ -258,6 +259,14 @@ describe("deriveThinkingSteps", () => {
 			if (i === 1 || i === 2) assert.equal(steps[0], prior?.steps[0]);
 			prior = { blocks, steps };
 		}
+	});
+
+	it("keeps unfinished Markdown literal while preserving later valid spans", () => {
+		const prefix = "*value ".repeat(16384);
+		assert.deepEqual(inlineSegments(prefix + "`x_y` and **bold**"), [
+			{ text: prefix, style: "plain" }, { text: "x_y", style: "code" },
+			{ text: " and ", style: "plain" }, { text: "bold", style: "bold" },
+		]);
 	});
 
 	it("accepts whitespace-only paragraph separators", () => {

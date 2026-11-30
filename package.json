@@ -1,6 +1,6 @@
 {
   "name": "pi-thinking-steps",
-  "version": "1.3.26",
+  "version": "1.3.27",
   "description": "Professional three-mode thinking-step rendering for Pi's TUI.",
   "license": "MIT",
   "type": "module",
@@ -35,6 +35,7 @@
     "archives.ts",
     "diagnostics.ts",
     "internal-patch.ts",
+    "inline.ts",
     "parse.ts",
     "persistence.ts",
     "render.ts",

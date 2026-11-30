@@ -1,3 +1,4 @@
+import { inlineSegments } from "./inline.js";
 import type { DerivedThinkingStep, ThinkingSemanticRole, ThinkingSourceBlock, ThinkingStepsMode, ThinkingSummaryEvent } from "./types.js";
 
 const LIST_ITEM_RE = /^\s*(?:[-*+]\s+|\d+[.)]\s+|[a-z][.)]\s+)/i;
@@ -108,10 +109,8 @@ function splitListChunk(chunk: string): string[] {
 }
 
 function stripMarkdownEmphasis(text: string): string {
-	return text
-		.replace(/(\*\*|__)(?=\S)([\s\S]*?\S)\1/g, "$2")
-		.replace(/(^|[^\w/.-])\*(?=\S)([\s\S]*?\S)\*(?=[^\w/.-]|$)/g, "$1$2")
-		.replace(/(^|[^\w/.-])_(?=\S)([\s\S]*?\S)_(?=[^\w/.-]|$)/g, "$1$2");
+	if (!/[*_]/.test(text)) return text;
+	return inlineSegments(text).map(segment => segment.style === "code" ? "`" + segment.text + "`" : segment.text).join("");
 }
 
 function isStandaloneHeadingChunk(chunk: string): boolean {
