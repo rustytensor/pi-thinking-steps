@@ -563,42 +563,42 @@ function summarizeThinkingTextBaseline(text: string, fallback = "Reasoning is hi
 		}
 	}
 
-	const similarity = (left: SummaryCandidate, right: SummaryCandidate): number => {
-		if (left.tokenSet.size === 0 && right.tokenSet.size === 0) return 0;
-		let intersectionWeight = 0;
-		let unionWeight = 0;
+	const weights = new Map<string, number>();
+	for (const [token, frequency] of documentFrequency) {
+		weights.set(token, 1 + Math.log((1 + candidates.length) / (1 + frequency)));
+	}
+	const weightedSimilarity = (left: SummaryCandidate, right: SummaryCandidate): number => {
+		let intersection = 0;
+		let union = 0;
 		for (const token of left.tokenSet) {
-			const weight = 1 + Math.log((1 + candidates.length) / (1 + (documentFrequency.get(token) ?? 0)));
-			if (right.tokenSet.has(token)) intersectionWeight += weight;
-			unionWeight += weight;
+			const weight = weights.get(token)!;
+			union += weight;
+			if (right.tokenSet.has(token)) intersection += weight;
 		}
 		for (const token of right.tokenSet) {
-			if (left.tokenSet.has(token)) continue;
-			const weight = 1 + Math.log((1 + candidates.length) / (1 + (documentFrequency.get(token) ?? 0)));
-			unionWeight += weight;
+			if (!left.tokenSet.has(token)) union += weights.get(token)!;
 		}
-		return unionWeight === 0 ? 0 : intersectionWeight / unionWeight;
+		return union ? intersection / union : 0;
 	};
 
+	// Only retained candidates are indexed here: the matrix is at most 80 × 80.
+	// Centrality and diversity ranking use the same symmetric pair scores.
+	const count = candidates.length;
+	const positions = new Map(candidates.map((candidate, i) => [candidate, i]));
+	const scores = new Float64Array(count * count);
+	for (let i = 0; i < count; i++) {
+		for (let j = i + 1; j < count; j++) {
+			const value = weightedSimilarity(candidates[i]!, candidates[j]!);
+			scores[i * count + j] = scores[j * count + i] = value;
+			candidates[i]!.centrality += value;
+			candidates[j]!.centrality += value;
+		}
+	}
+	const similarity = (left: SummaryCandidate, right: SummaryCandidate): number =>
+		scores[positions.get(left)! * count + positions.get(right)!]!;
 	const maxIndex = Math.max(...candidates.map((candidate) => candidate.index), 1);
-	const maxCentrality = Math.max(
-		...candidates.map((candidate) => {
-			if (candidates.length === 1) return 1;
-			const total = candidates
-				.filter((other) => other !== candidate)
-				.reduce((sum, other) => sum + similarity(candidate, other), 0);
-			return total / Math.max(candidates.length - 1, 1);
-		}),
-		1,
-	);
-
 	for (const candidate of candidates) {
-		const centralityRaw = candidates.length === 1
-			? 1
-			: candidates
-				.filter((other) => other !== candidate)
-				.reduce((sum, other) => sum + similarity(candidate, other), 0) / Math.max(candidates.length - 1, 1);
-		candidate.centrality = maxCentrality === 0 ? 0 : centralityRaw / maxCentrality;
+		candidate.centrality = count === 1 ? 1 : candidate.centrality / (count - 1);
 		candidate.positionPrior = 1 - candidate.index / maxIndex;
 		candidate.structurePrior = Math.min(
 			1,

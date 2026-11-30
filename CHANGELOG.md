@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.23 - 2026-11-30
+
+- Compute bounded candidate-pair similarity and token weights once per summary instead of repeating them in ranking (#4, #5).
+
 ## 1.3.22 - 2026-11-30
 
 - Test the Pi 0.84.3 renderer and require the extension-specific panel, not merely native thinking text (#8).
