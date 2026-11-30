@@ -412,6 +412,18 @@ describe("failure and blocker icon semantics", () => {
 describe("summary mode top-N selection", () => {
 	const theme = createPlainTheme();
 
+	it("keeps the earlier cutoff tie but treats the index bonus as part of the score", () => {
+		const [base] = deriveThinkingSteps([{ contentIndex: 0, text: "Inspect." }]);
+		for (const end of [100, 101]) {
+			const steps = Array.from({ length: end + 1 }, (_, i) => ({
+				...base!, id: String(i), summary: "Row " + i, summaryEvents: [],
+				collapsedPriority: i === 0 ? 1 : i === end ? 0 : i <= 4 ? 20 : -20,
+			}));
+			const lines = renderThinkingStepsLines(theme, 120, { mode: "summary", steps, isActive: false });
+			assert.deepEqual(lines.slice(1).map(line => Number(/Row (\d+)/.exec(line)?.[1])), end === 100 ? [0,1,2,3,4] : [1,2,3,4,101]);
+		}
+	});
+
 	it("keeps high-priority failure and decision steps while dropping some low-value focus churn", () => {
 		const steps = deriveThinkingSteps([
 			{ contentIndex: 0, text: "Inspect alpha.ts for context." },

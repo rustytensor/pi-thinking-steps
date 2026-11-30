@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.32 - 2026-11-30
+
+- Select the five visible summary steps without sorting the entire history on every render; preserve chronological order and cutoff ties.
+
 ## 1.3.31 - 2026-11-30
 
 - Preserve summary characters on narrow terminals by wrapping headers to the available columns instead of clipping each wrapped line.

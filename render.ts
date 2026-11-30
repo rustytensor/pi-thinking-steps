@@ -255,7 +255,6 @@ function stepHasEventType(step: DerivedThinkingStep, type: string): boolean {
 function selectSummarySteps(steps: DerivedThinkingStep[], activeStepId?: string): DerivedThinkingStep[] {
 	if (steps.length <= 5) return steps;
 
-	const indexed = steps.map((step, index) => ({ step, index }));
 	const selected = new Set<number>();
 	const activeIndex = activeStepId ? steps.findIndex((step) => step.id === activeStepId) : -1;
 	let latestFailureIndex = -1;
@@ -276,11 +275,9 @@ function selectSummarySteps(steps: DerivedThinkingStep[], activeStepId?: string)
 	if (latestFailureIndex !== -1) selected.add(latestFailureIndex);
 	if (latestSuccessAfterFailureIndex !== -1) selected.add(latestSuccessAfterFailureIndex);
 
-	const scoreEntry = ({ step, index }: { step: DerivedThinkingStep; index: number }): number => {
+	const scoreEntry = (step: DerivedThinkingStep, index: number): number => {
 		let score = step.collapsedPriority ?? 0;
 		const isStaleSuccessBeforeLatestFailure = step.hasExplicitSuccess && latestFailureIndex !== -1 && index < latestFailureIndex;
-		if (index === latestFailureIndex && latestSuccessAfterFailureIndex === -1) score += 120;
-		if (index === latestSuccessAfterFailureIndex) score += 110;
 		if (stepHasEventType(step, "decision") || stepHasEventType(step, "plan_change")) score += 80;
 		if (step.hasExplicitFailure) score += 50;
 		if (step.hasExplicitSuccess && !isStaleSuccessBeforeLatestFailure) score += 45;
@@ -289,16 +286,20 @@ function selectSummarySteps(steps: DerivedThinkingStep[], activeStepId?: string)
 		return score + (index / 100);
 	};
 
-	const targetCount = Math.min(5, steps.length);
-	for (const entry of [...indexed].sort((left, right) => scoreEntry(right) - scoreEntry(left))) {
-		if (selected.size >= targetCount) break;
-		selected.add(entry.index);
+	const remaining = 5 - selected.size;
+	const best: Array<{ index: number; score: number }> = [];
+	for (let index = 0; index < steps.length; index++) {
+		if (selected.has(index)) continue;
+		const score = scoreEntry(steps[index]!, index);
+		// Strict comparison keeps earlier entries ahead on equal scores.
+		if (best.length === remaining && score <= best[remaining - 1]!.score) continue;
+		let pos = best.length;
+		while (pos > 0 && score > best[pos - 1]!.score) pos--;
+		best.splice(pos, 0, { index, score });
+		if (best.length > remaining) best.pop();
 	}
-
-	return [...selected]
-		.sort((left, right) => left - right)
-		.map((index) => steps[index]!)
-		.slice(0, targetCount);
+	for (const entry of best) selected.add(entry.index);
+	return [...selected].sort((a, b) => a - b).map(index => steps[index]!);
 }
 
 function renderSummary(theme: ThinkingThemeLike, width: number, steps: DerivedThinkingStep[], activeStepId?: string): string[] {
