@@ -132,13 +132,13 @@ async function installPatch(providedTheme?: ThinkingThemeLike): Promise<() => vo
 	const normalizeHiddenThinkingLabel = (label: string): string => label.replace(/\u2060+$/gu, "");
 
 	const restoreOriginalMethods = (): void => {
-		if (prototype.updateContent !== originalUpdateContent) {
+		if (prototype.updateContent === patchedUpdateContent) {
 			prototype.updateContent = originalUpdateContent;
 		}
-		if (prototype.setHideThinkingBlock !== originalSetHideThinkingBlock) {
+		if (prototype.setHideThinkingBlock === patchedSetHideThinkingBlock) {
 			prototype.setHideThinkingBlock = originalSetHideThinkingBlock;
 		}
-		if (prototype.setHiddenThinkingLabel !== originalSetHiddenThinkingLabel) {
+		if (prototype.setHiddenThinkingLabel === patchedSetHiddenThinkingLabel) {
 			prototype.setHiddenThinkingLabel = originalSetHiddenThinkingLabel;
 		}
 	};

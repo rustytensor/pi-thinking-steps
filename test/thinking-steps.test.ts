@@ -1425,6 +1425,23 @@ describe("thinkingStepsExtension persistence", () => {
 		return AssistantMessageComponent;
 	}
 
+	it("leaves a later renderer replacement installed on final release", async () => {
+		const prototype = HostAssistantMessageComponent.prototype;
+		const original = prototype.updateContent;
+		const setter = prototype.setHideThinkingBlock;
+		const release = await retainThinkingStepsPatch(createPlainTheme());
+		const replacement = () => {};
+		try {
+			prototype.updateContent = replacement;
+			await release();
+			assert.equal(prototype.updateContent, replacement);
+			assert.equal(prototype.setHideThinkingBlock, setter);
+		} finally {
+			prototype.updateContent = original;
+			await release();
+		}
+	});
+
 	it("serializes concurrent retains and restores originals on the final release", async () => {
 		const AssistantMessageComponent = await loadAssistantMessageComponent();
 		const prototype = AssistantMessageComponent.prototype as {

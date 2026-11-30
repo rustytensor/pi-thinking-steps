@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.10 - 2026-11-30
+
+- Unloading Thinking Steps no longer overwrites another extension’s replacement renderer.
+
 ## 1.3.9 - 2026-11-30
 
 - Clearing the hidden label honors an earlier hide request regardless of setter order.
