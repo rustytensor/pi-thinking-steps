@@ -78,6 +78,14 @@ describe("summarizer challenger regressions", () => {
 		assert.doesNotMatch(summary, /passed|succeeded/i);
 	});
 
+	it("keeps unfinished call text intact without treating it as a complete symbol", () => {
+		const body = "call(".repeat(16384);
+		const [step] = deriveThinkingSteps([{ contentIndex: 0, text: body }]);
+		assert.equal(step?.body, body);
+		assert.ok(step?.summary);
+		assert.doesNotMatch(step!.summary, /call\(\)/);
+	});
+
 	it("keeps thousands of path-bearing sentences intact without placeholder collisions", () => {
 		const sentences = Array.from({ length: 4000 }, (_, i) => `Inspect src/file_${i}.test.ts.`);
 		sentences.unshift("Keep __PI_THINKING_PATH_0__ literal!");

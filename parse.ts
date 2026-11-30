@@ -208,7 +208,7 @@ function isListContinuationChunk(chunk: string): boolean {
 	const hasFocusedActionCue = DIRECT_ACTION_START_RE.test(firstLine)
 		&& (
 			collectPathTokens(firstLine).length > 0
-			|| (firstLine.match(SYMBOL_TOKEN_RE) ?? []).length > 0
+			|| hasSymbol(firstLine)
 			|| /\b(?:before editing|after editing|npm|node|git|pi|larra|mcp|tsx|tsc)\b/i.test(firstLine)
 		);
 	if (hasFocusedActionCue) return false;
@@ -286,7 +286,23 @@ const SEPARATOR_RE = /^[\s`~!@#$%^&*()_+=\-\[\]{}\|;:'",.<>/?·]+$/;
 const SPINNER_STATUS_RE = /^(?:thinking|loading|working|running|processing|waiting|done|complete|completed|idle)(?:[ .…:-]+)?$/i;
 const PATH_TOKEN_RE = /\b(?:[a-z0-9_-]+[/.])+[a-z0-9_-]+\b/gi;
 const SYMBOL_TOKEN_RE = /\b[a-z_][a-z0-9_]*\([^)]*\)/gi;
-const ARTIFACT_RE = /(?:\b[a-z0-9_-]+\.(?:ts|tsx|js|jsx|json|md|txt|yml|yaml|lock)\b|\b[a-z_][a-z0-9_]*\([^)]*\)|`[^`]+`|\b(?:npm|node|git|pi|larra|mcp|tsx|tsc)\b|\b(?:ts\d{3,5}|err_[a-z0-9_]+)\b)/i;
+const ARTIFACT_RE = /(?:\b[a-z0-9_-]+\.(?:ts|tsx|js|jsx|json|md|txt|yml|yaml|lock)\b|`[^`]+`|\b(?:npm|node|git|pi|larra|mcp|tsx|tsc)\b|\b(?:ts\d{3,5}|err_[a-z0-9_]+)\b)/i;
+
+// Only the prefix through the last ')' can contain a complete call. In the usual
+// partial-stream case, this avoids rescanning an unclosed suffix for each opener.
+function symbolTokens(text: string): string[] {
+	const end = text.lastIndexOf(")");
+	return end < 0 ? [] : text.slice(0, end + 1).match(SYMBOL_TOKEN_RE) ?? [];
+}
+
+function hasSymbol(text: string): boolean {
+	const end = text.lastIndexOf(")");
+	return end >= 0 && /\b[a-z_][a-z0-9_]*\(/i.test(text.slice(0, end));
+}
+
+function hasArtifact(text: string): boolean {
+	return ARTIFACT_RE.test(text) || hasSymbol(text);
+}
 const FAILURE_CUE_RE = /\b(failed|failure|error|errors|blocked|abort(?:ed)?|cannot|unable|did not complete|not completed|reverted|rollback|locked)\b/i;
 const SUCCESS_CUE_RE = /\b(pass(?:ed)?|succeed(?:ed)?)\b/i;
 const DECISION_CUE_RE = /\b(decided|decision|chose|switched|replaced|confirmed|fixed|resolved|discovered|found|preserve|keeping|keep)\b/i;
@@ -495,7 +511,7 @@ function preliminaryCandidateScore(candidate: SummaryCandidate, candidateCount: 
 	let score = (1 - candidate.index / maxIndex) * 10;
 	if (candidate.index >= candidateCount - SUMMARY_CANDIDATE_EDGE_KEEP) score += 8;
 	if (candidate.kind === "bullet" || candidate.kind === "heading") score += 10;
-	if (ARTIFACT_RE.test(candidate.text)) score += 30;
+	if (hasArtifact(candidate.text)) score += 30;
 	if (DIRECT_ACTION_START_RE.test(candidate.compressed)) score += 45;
 	if (DECISION_CUE_RE.test(candidate.text)) score += 55;
 	if (FAILURE_CUE_RE.test(candidate.text)) score += 70;
@@ -603,7 +619,7 @@ function summarizeThinkingTextBaseline(text: string, fallback = "Reasoning is hi
 		candidate.structurePrior = Math.min(
 			1,
 			(candidate.kind === "bullet" || candidate.kind === "heading" ? 0.45 : 0)
-			+ (ARTIFACT_RE.test(candidate.text) ? 0.35 : 0)
+			+ (hasArtifact(candidate.text) ? 0.35 : 0)
 			+ (FAILURE_CUE_RE.test(candidate.text) ? 0.25 : 0),
 		);
 		candidate.cuePrior = Math.min(
@@ -612,7 +628,7 @@ function summarizeThinkingTextBaseline(text: string, fallback = "Reasoning is hi
 			+ (DECISION_CUE_RE.test(candidate.text) ? 0.35 : 0)
 			+ (ACTION_CUE_RE.test(candidate.compressed) ? 0.6 : 0)
 			+ (NEXT_ACTION_CUE_RE.test(candidate.compressed) ? 0.3 : 0)
-			+ (ARTIFACT_RE.test(candidate.text) ? 0.2 : 0)
+			+ (hasArtifact(candidate.text) ? 0.2 : 0)
 			- (META_CHATTER_RE.test(candidate.text) ? 0.45 : 0)
 			- (TOOL_AVAILABILITY_CHATTER_RE.test(candidate.text) ? 0.85 : 0)
 			- (((UNCERTAINTY_CUE_RE.test(candidate.text) || SPECULATIVE_CUE_RE.test(candidate.text)) && !FAILURE_CUE_RE.test(candidate.text) && !DIRECT_ACTION_START_RE.test(candidate.compressed)) ? 0.75 : 0),
@@ -623,7 +639,7 @@ function summarizeThinkingTextBaseline(text: string, fallback = "Reasoning is hi
 			DIRECT_ACTION_START_RE.test(candidate.compressed)
 			|| FAILURE_CUE_RE.test(candidate.text)
 			|| DECISION_CUE_RE.test(candidate.text)
-			|| ARTIFACT_RE.test(candidate.text);
+			|| hasArtifact(candidate.text);
 
 		if (DIRECT_ACTION_START_RE.test(candidate.compressed)) candidate.score += 0.35;
 		if (candidate.kind === "heading" && !hasConcreteCue) candidate.score -= 0.45;
@@ -631,8 +647,8 @@ function summarizeThinkingTextBaseline(text: string, fallback = "Reasoning is hi
 		if (TOOL_AVAILABILITY_CHATTER_RE.test(candidate.text) && !hasConcreteCue) candidate.score -= 1.1;
 		if (WEAK_FRAGMENT_START_RE.test(candidate.compressed) && !hasConcreteCue) candidate.score -= 0.9;
 		if ((/^not\b/i.test(candidate.compressed) || candidate.tokens.length < 4) && candidate.kind === "clause" && !hasConcreteCue) candidate.score -= 0.75;
-		if (GENERIC_OBJECT_ACTION_RE.test(candidate.compressed) && !ARTIFACT_RE.test(candidate.text)) candidate.score -= 0.8;
-		if (WEAK_ORIENTATION_RE.test(candidate.compressed) && !ARTIFACT_RE.test(candidate.compressed)) candidate.score -= 0.6;
+		if (GENERIC_OBJECT_ACTION_RE.test(candidate.compressed) && !hasArtifact(candidate.text)) candidate.score -= 0.8;
+		if (WEAK_ORIENTATION_RE.test(candidate.compressed) && !hasArtifact(candidate.compressed)) candidate.score -= 0.6;
 	}
 
 	const selected: SummaryCandidate[] = [];
@@ -793,7 +809,7 @@ function renderSummaryEvent(event: ThinkingSummaryEvent): string {
 		if (paths.length > 0 && /\bcompare\b/i.test(normalized) && /\bsummary mode\b/i.test(normalized) && /\bbefore (?:editing|touching|changing)\b/i.test(normalized)) {
 			return truncateText(`Planning to compare ${paths[0]} selection paths before editing.`, SUMMARY_MAX_CHARS);
 		}
-		const symbols = Array.from(new Set(event.text.match(SYMBOL_TOKEN_RE) ?? []));
+		const symbols = Array.from(new Set(symbolTokens(event.text)));
 		const commandMatch = event.text.match(/\b(?:node --test|node --import tsx|npm(?: run)? [a-z0-9:-]+)\b/i);
 		if (commandMatch && paths.length > 0) {
 			const compact = `Next check is ${commandMatch[0]} ${paths[0]}.`;
@@ -840,7 +856,7 @@ function extractThinkingSummaryEvents(text: string): ThinkingSummaryEvent[] {
 			&& PLAN_CHANGE_CUE_RE.test(sentence)
 			&& (!/\b(?:instead of|rather than)\b/i.test(sentence) || /^(?:instead of|rather than)\b/i.test(sentence));
 		const hasDecision = !hasUncertainty && DECISION_CUE_RE.test(sentence);
-		const hasFocus = collectPathTokens(sentence).length > 0 || (sentence.match(SYMBOL_TOKEN_RE) ?? []).length > 0;
+		const hasFocus = collectPathTokens(sentence).length > 0 || hasSymbol(sentence);
 		const hasAction = ACTION_CUE_RE.test(sentence) || NEXT_ACTION_CUE_RE.test(sentence);
 
 		if (hasFailure) return { type: "failure", text: sentence, order, priority: 110 } satisfies ThinkingSummaryEvent;
@@ -916,7 +932,7 @@ function summarizeThinkingTextDetailed(text: string, fallback = "Reasoning is hi
 	const baselineHasExplicitFailure = hasExplicitFailureCue(baselineSummary);
 	const baselineRetainedPathCount = countRetainedPathTokens(raw, baselineSummary);
 	const challengerRetainedPathCount = countRetainedPathTokens(raw, challengerSummary);
-	const sourceSymbols = Array.from(new Set(raw.match(SYMBOL_TOKEN_RE) ?? []));
+	const sourceSymbols = Array.from(new Set(symbolTokens(raw)));
 	const baselineRetainedSymbolCount = sourceSymbols.filter((token) => baselineSummary.includes(token)).length;
 	const challengerRetainedSymbolCount = sourceSymbols.filter((token) => challengerSummary.includes(token)).length;
 	const startsWithStrongHypothesis = /^(?:maybe|perhaps)\b/i.test(raw) || /^whether\b/i.test(raw);
