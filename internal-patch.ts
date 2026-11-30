@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 import type { AssistantMessage, ThinkingContent } from "@earendil-works/pi-ai";
 import { AssistantMessageComponent as HostAssistantMessageComponent, getPackageDir, type MarkdownTransformer } from "@earendil-works/pi-coding-agent";
 import { Spacer, type Component, type MarkdownTheme } from "@earendil-works/pi-tui";
-import { decrementPatchRefCount, getPatchCleanup, getPatchInstallPromise, incrementPatchRefCount, resolveThinkingMessageScope, setPatchCleanup, setPatchInstallPromise } from "./state.js";
+import { decrementPatchRefCount, getPatchCleanup, getPatchInstallPromise, getThinkingScopeTheme, incrementPatchRefCount, resolveThinkingMessageScope, setPatchCleanup, setPatchInstallPromise } from "./state.js";
 import { ThinkingStepsComponent } from "./render.js";
 import type { ThinkingSourceBlock, ThinkingThemeLike } from "./types.js";
 
@@ -290,7 +290,8 @@ async function installPatch(providedTheme?: ThinkingThemeLike): Promise<() => vo
 			const insertionIndex = nextTextIndex ?? (lastTextIndex === undefined ? 0 : lastTextIndex + 1);
 			const panel: Component[] = [];
 			if (textIndices.length === 0) panel.push(new Spacer(1));
-			panel.push(new ThinkingStepsComponent(theme, message.timestamp, thinkingBlocks, resolveThinkingMessageScope(message), this.outputPad, isStreaming));
+			const scope = resolveThinkingMessageScope(message);
+			panel.push(new ThinkingStepsComponent(getThinkingScopeTheme(scope) ?? theme, message.timestamp, thinkingBlocks, scope, this.outputPad, isStreaming));
 			if (nextTextIndex !== undefined) panel.push(new Spacer(1));
 			children.splice(insertionIndex, 0, ...panel);
 			this.contentContainer.clear();

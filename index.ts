@@ -440,7 +440,7 @@ export default function thinkingStepsExtension(pi: ExtensionAPI): void {
 		patchDiagnostics.set(activeScopeKey, { status: ctx.mode === "tui" ? "not-started" : "native" });
 		if (ctx.mode === "tui") {
 			try {
-				registerThinkingPatchRelease(activeScopeKey, await retainThinkingStepsPatch(ctx.ui.theme));
+				registerThinkingPatchRelease(activeScopeKey, await retainThinkingStepsPatch(ctx.ui.theme), ctx.ui.theme);
 				markSessionDegraded(activeScopeKey, false);
 				patchDiagnostics.set(activeScopeKey, { status: "active" });
 			} catch (error) {

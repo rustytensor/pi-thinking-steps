@@ -1,4 +1,4 @@
-import type { ActiveThinkingState, ThinkingStepsMode } from "./types.js";
+import type { ActiveThinkingState, ThinkingStepsMode, ThinkingThemeLike } from "./types.js";
 
 const STATE_KEY = Symbol.for("pi-extensions.thinking-steps.state");
 const DEFAULT_SCOPE_KEY = "__default__";
@@ -23,6 +23,7 @@ interface ThinkingStepsGlobalState {
 	messageScopeByTimestamp: Record<string, string>;
 	patchReleases: PatchRelease[];
 	patchReleasesByScope: Record<string, PatchRelease[]>;
+	themeByRelease: WeakMap<PatchRelease, ThinkingThemeLike>;
 	patchRefCount: number;
 	patchCleanup?: PatchCleanup | undefined;
 	patchInstallPromise?: PatchInstallPromise | undefined;
@@ -167,6 +168,7 @@ function ensureGlobalStateShape(state: ThinkingStepsGlobalState & LegacyThinking
 	state.messageScopeByTimestamp = messageScopeByTimestamp;
 	state.patchReleases = patchReleases;
 	state.patchReleasesByScope = patchReleasesByScope;
+	state.themeByRelease ??= new WeakMap();
 	state.patchRefCount = typeof state.patchRefCount === "number" && Number.isFinite(state.patchRefCount)
 		? state.patchRefCount
 		: 0;
@@ -191,6 +193,7 @@ const globalState = (() => {
 		messageScopeByTimestamp: {},
 		patchReleases: [],
 		patchReleasesByScope: {},
+		themeByRelease: new WeakMap(),
 		patchRefCount: 0,
 	};
 	(globalThis as Record<PropertyKey, unknown>)[STATE_KEY] = created;
@@ -305,7 +308,13 @@ export function nextThinkingRefreshLabel(label: string, scopeKey?: string): stri
 	return useInvisibleSuffix ? `${label}${LABEL_REFRESH_SUFFIX}` : label;
 }
 
-export function registerThinkingPatchRelease(scopeKey: string, release: PatchRelease): void {
+export function getThinkingScopeTheme(scopeKey: string): ThinkingThemeLike | undefined {
+	const release = globalState.patchReleasesByScope[scopeKey]?.at(-1);
+	return release && globalState.themeByRelease.get(release);
+}
+
+export function registerThinkingPatchRelease(scopeKey: string, release: PatchRelease, theme?: ThinkingThemeLike): void {
+	if (theme) globalState.themeByRelease.set(release, theme);
 	const normalizedScopeKey = normalizeThinkingScopeKey(scopeKey);
 	ensureScopeState(normalizedScopeKey);
 	globalState.patchReleasesByScope[normalizedScopeKey]!.push(release);

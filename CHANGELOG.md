@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.19 - 2026-11-30
+
+- Render a message’s thinking panel with its owning session’s theme, even when other sessions share the host renderer.
+
 ## 1.3.18 - 2026-11-30
 
 - Allow garbage collection of superseded streaming snapshots while preserving live message ownership and shutdown invalidation.

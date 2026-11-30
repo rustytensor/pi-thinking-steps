@@ -3155,6 +3155,30 @@ describe("current Pi compatibility", () => {
 		};
 	}
 
+	it("renders each concurrent session's message with its own theme", async () => {
+		const Component = await loadCurrentComponent();
+		const a = createExtensionHarness([], true, "/shared");
+		const b = createExtensionHarness([], true, "/shared");
+		const inputA = message();
+		const inputB = message();
+		const active: (typeof a)[] = [];
+		try {
+			for (const [session, id, input] of [[a, "A", inputA], [b, "B", inputB]] as const) {
+				session.ctx.sessionManager.getSessionId = () => id;
+				session.ctx.ui.theme.fg = (_color, text) => id + ":" + text;
+				await getSingleHandler(session.pi, "session_start")({}, session.ctx);
+				active.push(session);
+				await getSingleHandler(session.pi, "message_start")({ message: input }, session.ctx);
+			}
+			for (const [input, id] of [[inputA, "A"], [inputB, "B"]] as const) {
+				const lines = new Component(input).render(100).map(stripAnsi);
+				assert.ok(lines.some(line => line.includes(id + ":Thinking Steps · Summary")), lines.join("\n"));
+			}
+		} finally {
+			for (const session of active.reverse()) await getSingleHandler(session.pi, "session_shutdown")({}, session.ctx);
+		}
+	});
+
 	it("resolves internals from the host's public package directory", () => {
 		assert.equal(resolvePiCodingAgentInternalModuleUrl(PI_CODING_AGENT_INTERNAL_MODULES.assistantMessageComponent),
 			pathToFileURL(join(getPackageDir(), PI_CODING_AGENT_INTERNAL_MODULES.assistantMessageComponent)).href);
