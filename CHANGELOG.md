@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.24 - 2026-11-30
+
+- Reuse completed paragraph summaries across painted thinking deltas without assuming old list, heading, or fence boundaries are stable (#5).
+
 ## 1.3.23 - 2026-11-30
 
 - Compute bounded candidate-pair similarity and token weights once per summary instead of repeating them in ranking (#4, #5).

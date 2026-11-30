@@ -1118,7 +1118,9 @@ export function iconForThinkingRole(role: ThinkingSemanticRole): string {
 	}
 }
 
-export function deriveThinkingSteps(blocks: ThinkingSourceBlock[]): DerivedThinkingStep[] {
+export function deriveThinkingSteps(blocks: ThinkingSourceBlock[], previous?: {
+	blocks: ThinkingSourceBlock[]; steps: DerivedThinkingStep[];
+}): DerivedThinkingStep[] {
 	const steps: DerivedThinkingStep[] = [];
 	blocks.forEach((block, blockIndex) => {
 		if (block.redacted) {
@@ -1144,6 +1146,15 @@ export function deriveThinkingSteps(blocks: ThinkingSourceBlock[]): DerivedThink
 
 		const stepTexts = splitThinkingIntoStepTexts(block.text);
 		stepTexts.forEach((stepText, stepIndex) => {
+			// Re-split the current source: headings, lists, and fences can change earlier boundaries.
+			// Only reuse a step when its text, position, and visibility still match.
+			const prior = previous?.steps[steps.length];
+			if (prior && prior.blockIndex === blockIndex && prior.stepIndex === stepIndex
+				&& prior.contentIndex === block.contentIndex && prior.body === stepText
+				&& !previous?.blocks[blockIndex]?.redacted) {
+				steps.push(prior);
+				return;
+			}
 			const summaryDetails = summarizeThinkingTextDetailed(stepText);
 			const role = inferThinkingRole(`${summaryDetails.summary}\n${stepText}`);
 			steps.push({

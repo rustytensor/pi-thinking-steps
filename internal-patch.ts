@@ -294,9 +294,11 @@ async function installPatch(providedTheme?: ThinkingThemeLike): Promise<() => vo
 			const scope = resolveThinkingMessageScope(message);
 			const panelTheme = getThinkingScopeTheme(scope) ?? theme;
 			let component = panels.get(this);
-			if (!component?.matches(panelTheme, message.timestamp, thinkingBlocks, scope, this.outputPad, isStreaming)) {
+			if (!component?.matches(panelTheme, message.timestamp, scope, this.outputPad, isStreaming)) {
 				component = new ThinkingStepsComponent(panelTheme, message.timestamp, thinkingBlocks, scope, this.outputPad, isStreaming);
 				panels.set(this, component);
+			} else {
+				component.updateBlocks(thinkingBlocks);
 			}
 			panel.push(component);
 			if (nextTextIndex !== undefined) panel.push(new Spacer(1));

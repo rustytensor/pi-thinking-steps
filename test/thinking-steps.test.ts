@@ -249,6 +249,17 @@ describe("deriveThinkingSteps", () => {
 		}
 	});
 
+	it("reuses finished paragraphs while matching a fresh derivation after rewrites and redaction", () => {
+		let prior: Parameters<typeof deriveThinkingSteps>[1];
+		for (const [i, text] of ["Inspect alpha.", "Inspect alpha.\n\n# Header", "Inspect alpha.\n\n# Header\n\n- item", "Completely different.", "hidden payload"].entries()) {
+			const blocks = [{ contentIndex: 0, text, redacted: i === 4 }];
+			const steps = deriveThinkingSteps(blocks, prior);
+			assert.deepEqual(steps, deriveThinkingSteps(blocks));
+			if (i === 1 || i === 2) assert.equal(steps[0], prior?.steps[0]);
+			prior = { blocks, steps };
+		}
+	});
+
 	it("accepts whitespace-only paragraph separators", () => {
 		for (const space of ["", " ", "\t", " \t"]) {
 			const steps = deriveThinkingSteps([{ contentIndex: 0, text: "Inspect the manifest.\n" + space + "\nRun the tests." }]);

@@ -411,7 +411,7 @@ export function renderThinkingStepsLines(theme: ThinkingThemeLike, width: number
 }
 
 export class ThinkingStepsComponent implements Component {
-	private steps?: DerivedThinkingStep[];
+	private analysis?: { blocks: ThinkingSourceBlock[]; steps: DerivedThinkingStep[] };
 	private cacheKey?: string;
 	private cachedLines?: string[];
 	private readonly scopeKey: string;
@@ -419,7 +419,7 @@ export class ThinkingStepsComponent implements Component {
 	constructor(
 		private readonly theme: ThinkingThemeLike,
 		private readonly messageTimestamp: number,
-		private readonly blocks: ThinkingSourceBlock[],
+		private blocks: ThinkingSourceBlock[],
 		scopeKey?: string,
 		private readonly outputPad = 0,
 		private readonly isStreaming = false,
@@ -427,22 +427,30 @@ export class ThinkingStepsComponent implements Component {
 		this.scopeKey = scopeKey ?? getCurrentThinkingScopeKey();
 	}
 
-	matches(theme: ThinkingThemeLike, timestamp: number, blocks: ThinkingSourceBlock[], scope: string, pad: number, streaming: boolean): boolean {
+	matches(theme: ThinkingThemeLike, timestamp: number, scope: string, pad: number, streaming: boolean): boolean {
 		return this.theme === theme && this.messageTimestamp === timestamp && this.scopeKey === scope
-			&& this.outputPad === pad && this.isStreaming === streaming && this.blocks.length === blocks.length
-			&& this.blocks.every((block, index) => {
+			&& this.outputPad === pad && this.isStreaming === streaming;
+	}
+
+	updateBlocks(blocks: ThinkingSourceBlock[]): void {
+		if (this.blocks.length === blocks.length && this.blocks.every((block, index) => {
 				const next = blocks[index]!;
 				return block.contentIndex === next.contentIndex && block.redacted === next.redacted && block.text === next.text;
-			});
+			})) return;
+		this.blocks = blocks;
+		this.invalidate();
 	}
 
 	render(width: number): string[] {
 		// Superseded streaming updates may never be painted.
-		this.steps ??= deriveThinkingSteps(this.blocks);
+		if (this.analysis?.blocks !== this.blocks) {
+			this.analysis = { blocks: this.blocks, steps: deriveThinkingSteps(this.blocks, this.analysis) };
+		}
+		const { steps } = this.analysis;
 		const mode = getThinkingStepsMode(this.scopeKey);
 		const active = getActiveThinkingState(this.messageTimestamp, this.scopeKey);
 		const activeStepId = active.active && active.contentIndex !== undefined
-			? [...this.steps].reverse().find((step) => step.contentIndex === active.contentIndex)?.id
+			? [...steps].reverse().find((step) => step.contentIndex === active.contentIndex)?.id
 			: undefined;
 		const shouldBypassCache = mode === "collapsed" && active.active;
 		const nextCacheKey = `${width}:${mode}:${active.active ? 1 : 0}:${activeStepId ?? ""}`;
@@ -453,7 +461,7 @@ export class ThinkingStepsComponent implements Component {
 		const padding = " ".repeat(this.outputPad);
 		const lines = renderThinkingStepsLines(this.theme, Math.max(1, width - this.outputPad * 2), {
 			mode,
-			steps: this.steps,
+			steps,
 			activeStepId,
 			isActive: active.active,
 			isStreaming: this.isStreaming,
