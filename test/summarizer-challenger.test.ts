@@ -75,10 +75,30 @@ describe("summarizer challenger regressions", () => {
 
 	it("prefers a later explicit success over an earlier failure within one step", () => {
 		const summary = summarizeThinkingText(
-			"Typecheck failed. I fixed the missing return type in summarizeThinkingText. npm run build passed.",
+			"Build failed. I fixed the missing return type in summarizeThinkingText. npm run build passed.",
 		);
 		assert.match(summary, /Build passed|Npm run build passed/i);
-		assert.doesNotMatch(summary, /^Typecheck failed/i);
+		assert.doesNotMatch(summary, /build failed/i);
+	});
+
+	it("does not let an unrelated pass clear a failure within a step", () => {
+		for (const [text, failed, passed] of [
+			["Build failed. Lint passed.", "Build failed.", "Lint passed."],
+			["Build failed and lint passed.", "Build failed.", "Lint passed."],
+			["Unit tests failed. Integration tests passed.", "Unit tests failed.", "Integration tests passed."],
+			["Build failed. Lint failed. Lint passed.", "Build failed.", "Lint passed."],
+			["Tests failed on Linux. Tests passed on Windows.", "Tests failed on Linux.", "Tests passed on Windows."],
+			["npm run check:ui failed; npm run check:api passed.", "Npm run check:ui failed.", "Npm run check:api passed."],
+		] as const) {
+			const [step] = deriveThinkingSteps([{ contentIndex: 0, text }]);
+			assert.equal(step?.summary, failed + " " + passed);
+			assert.equal(step.icon, "!");
+			assert.equal(step.hasExplicitFailure, true);
+			assert.ok(step.summary!.length <= 84);
+		}
+		const [recovered] = deriveThinkingSteps([{ contentIndex: 0, text: "Build failed. Lint passed. npm run build passed." }]);
+		assert.equal(recovered?.hasExplicitFailure, false);
+		assert.equal(recovered?.icon, "✓");
 	});
 
 	it("treats a mixed success-failure sentence as an explicit failure", () => {

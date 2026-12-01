@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.37 - 2026-12-01
+
+- Within a step, an unrelated passing check no longer clears an outstanding failure. Keep the failure visible, include the later pass when both fit, and recognize recovery of the same named check.
+
 ## 1.3.36 - 2026-12-01
 
 - Skip similarity scoring when the eligible baseline pool contains only one candidate, preserving the normal fallback when it is empty.

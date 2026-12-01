@@ -854,7 +854,7 @@ function splitResultClauses(sentence: string): string[] {
 	// Split contrasting reports, but don't detach a shared condition/question
 	// or split an explanation just because it contains a comma.
 	if (!RESULT_WORD_RE.test(sentence) || sentence.endsWith("?") || /\b(?:if|unless|whether)\b/i.test(sentence)) return [sentence];
-	const parts = sentence.split(/(?:,\s*|\s+)(?:but|yet)\s+|;\s*(?:(?:but|then)\s+)?/i);
+	const parts = sentence.split(/(?:,\s*|\s+)(?:but|yet)\s+|;\s*(?:(?:but|then)\s+)?|\s+and\s+(?=(?:the\s+)?(?:npm(?: run)? [\w:-]+|tests?|build|typecheck|lint|validation|suite)\s+(?:has\s+)?(?:passed|failed|succeeded)\b)/i);
 	return parts.length > 1 && parts.every(part => RESULT_WORD_RE.test(part)) ? parts : [sentence];
 }
 
@@ -891,6 +891,18 @@ function extractThinkingSummaryEvents(text: string): ThinkingSummaryEvent[] {
 	});
 }
 
+// Only clear a failure when the asserted subject matches. Keep scope words
+// ("unit tests" vs "integration tests") and target platforms in the key.
+function outcomeCheckKey(event: ThinkingSummaryEvent): string | undefined {
+	const match = event.text.match(/^(?:the\s+)?(.{1,96}?)\s+(?:(?:has|have|is|was|were)\s+)?(?:failed|blocked|passed|succeeded)\b(?:\s+on\s+([\w./-]+))?/i);
+	if (!match) return undefined;
+	let name = match[1]!.toLowerCase().replace(/^`|`$/g, "").replace(/\s+/g, " ");
+	if (/^(?:it|that|this|command|suite|check|run|retry)$/.test(name)) return undefined;
+	name = name.replace(/^npm (?:run )?(build|lint|typecheck|test)$/, "$1").replace(/\btests$/, "test");
+	const target = match[2]?.toLowerCase().replace(/\.+$/, "");
+	return target && !/^(?:retry|rerun|retest)$/.test(target) ? name + " on " + target : name;
+}
+
 function summarizeThinkingTextChallenger(text: string, fallback: string): { summary: string; events: ThinkingSummaryEvent[]; hasExplicitFailure: boolean; hasExplicitSuccess: boolean; collapsedPriority: number } {
 	const events = extractThinkingSummaryEvents(text);
 	if (events.length === 0) {
@@ -899,18 +911,35 @@ function summarizeThinkingTextChallenger(text: string, fallback: string): { summ
 
 	let topEvent = events[0]!;
 	let latestResult: ThinkingSummaryEvent | undefined;
+	const failures = new Map<string | number, ThinkingSummaryEvent>();
 	for (const event of events) {
 		if (event.priority >= topEvent.priority) topEvent = event;
-		if (event.type === "failure" || event.type === "success") latestResult = event;
+		if (event.type !== "failure" && event.type !== "success") continue;
+		latestResult = event;
+		const key = outcomeCheckKey(event) ?? event.order;
+		if (event.type === "failure") {
+			failures.delete(key);
+			failures.set(key, event);
+		} else failures.delete(key);
 	}
 	// Outcome polarity is not a priority. Report the latest asserted result,
 	// named for its own check; keep history in events, not in the status flags.
 	topEvent = latestResult ?? topEvent;
+	let summary = renderSummaryEvent(topEvent) || fallback;
+	if (topEvent.type === "success" && failures.size) {
+		// Keep the outstanding failure on screen even if both clauses won't fit.
+		let outstanding: ThinkingSummaryEvent | undefined;
+		for (const failure of failures.values()) outstanding = failure;
+		topEvent = outstanding!;
+		const failureSummary = renderSummaryEvent(topEvent);
+		const combined = failureSummary + " " + summary;
+		summary = combined.length <= SUMMARY_MAX_CHARS ? combined : failureSummary;
+	}
 	const hasExplicitFailure = topEvent.type === "failure";
 	const hasExplicitSuccess = topEvent.type === "success";
 
 	return {
-		summary: renderSummaryEvent(topEvent) || fallback,
+		summary,
 		events,
 		hasExplicitFailure,
 		hasExplicitSuccess,
@@ -1212,7 +1241,7 @@ export function deriveThinkingSteps(blocks: ThinkingSourceBlock[], previous?: {
 			}
 			const summaryDetails = summarizeThinkingTextDetailed(stepText);
 			const inferred = inferThinkingRole(`${summaryDetails.summary}\n${stepText}`);
-			const role = summaryDetails.hasExplicitSuccess ? "verify"
+			const role = summaryDetails.hasExplicitFailure ? "error" : summaryDetails.hasExplicitSuccess ? "verify"
 				: inferred === "error" && !summaryDetails.hasExplicitFailure && isGuardedResult(summaryDetails.summary) ? "default" : inferred;
 			steps.push({
 				id: `${block.contentIndex}-${stepIndex}`,
