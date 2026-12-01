@@ -317,6 +317,13 @@ const DIRECT_ACTION_START_RE = /^(?:use|inspect|check|verify|compare|search|find
 const WEAK_ORIENTATION_RE = /\bconnect and orient ourselves\b/i;
 const TOOL_AVAILABILITY_CHATTER_RE = /\b(?:while (?:there(?:'s| is)) a tool for it|might not retrieve\b|can't retrieve\b|cannot retrieve\b)\b/i;
 const OUTCOME_UNCERTAINTY_CONTEXT_RE = /\b(?:whether|if|not sure|unsure|uncertain|unverified|not verified|haven'?t verified|maybe|might|may be|possibly|probably|seems|looks like|suspect|before I call this)\b/i;
+// These predicates guard the claim, not just its keyword: "not blocked"
+// and "did the build pass?" are not observations of failure or success.
+const RESULT_WORD_RE = /\b(?:pass(?:ed)?|succeed(?:ed)?|fail(?:ed|ure)?|block(?:ed)?|abort(?:ed)?|locked|errors?|reverted)\b/i;
+const NEGATED_RESULT_RE = /\b(?:not|never|no longer|[\w]+n['’]t)\s+(?:actually\s+|currently\s+|yet\s+)?(?:been\s+|have\s+)?(?:block(?:ed)?|lock(?:ed)?|fail(?:ed)?|abort(?:ed)?|reverted|passed|succeeded)\b/i;
+function isGuardedResult(text: string): boolean {
+	return RESULT_WORD_RE.test(text) && (text.endsWith("?") || /\b(?:unless|if|no (?:new )?errors?)\b/i.test(text) || NEGATED_RESULT_RE.test(text));
+}
 const EXPLICIT_SUCCESS_RESULT_RE = /\b(?:(?:npm(?: run)? [a-z0-9:-]+|tests?|build|typecheck|lint|validation|suite|command)\s+(?:has\s+)?(?:passed|succeeded)|(?:passed|succeeded)\s+(?:after|once)\b(?=.*\b(?:npm|test|build|typecheck|lint|validation|suite|command)\b))/i;
 const EXPLICIT_FAILURE_RESULT_RE = /\b(?:failed|blocked|abort(?:ed)?|cannot|unable|did not complete|not completed|reverted|rollback|locked)\b/i;
 const EXPLICIT_ERROR_RESULT_RE = /\b(?:error|errors)\b(?:(?:\s*(?::|=|-))|(?:\s+(?:with|from|because|during|while|after|in|code|message)\b)|(?=.*\b(?:threw|throwing|throws|raised|encountered|reported|returned|hit|shows?|caught)\b))/i;
@@ -325,14 +332,14 @@ const STANDALONE_LIST_ACTION_RE = /^(?:(?:i\s+)?(?:need|should|will|want|plan)\s
 
 function hasExplicitFailureCue(sentence: string): boolean {
 	const normalized = collapseWhitespace(sentence);
-	if (!FAILURE_CUE_RE.test(normalized) || OUTCOME_UNCERTAINTY_CONTEXT_RE.test(normalized)) return false;
+	if (!FAILURE_CUE_RE.test(normalized) || OUTCOME_UNCERTAINTY_CONTEXT_RE.test(normalized) || isGuardedResult(normalized)) return false;
 	if (EXPLICIT_FAILURE_RESULT_RE.test(normalized)) return true;
 	if (EXPLICIT_ERROR_RESULT_RE.test(normalized) && !FAILURE_REFERENCE_CONTEXT_RE.test(normalized)) return true;
 	return false;
 }
 
 function hasExplicitSuccessCue(sentence: string): boolean {
-	return EXPLICIT_SUCCESS_RESULT_RE.test(sentence) && !OUTCOME_UNCERTAINTY_CONTEXT_RE.test(sentence);
+	return EXPLICIT_SUCCESS_RESULT_RE.test(sentence) && !OUTCOME_UNCERTAINTY_CONTEXT_RE.test(sentence) && !isGuardedResult(sentence);
 }
 
 type SummaryCandidateKind = "sentence" | "clause" | "bullet" | "heading";
@@ -685,6 +692,11 @@ function normalizeSummaryEventText(value: string): string {
 	return collapseWhitespace(stripBoilerplatePrefix(stripMarkdownEmphasis(value)));
 }
 
+const PATH_TEST_RE = new RegExp(PATH_TOKEN_RE.source, "i");
+function hasPathToken(text: string): boolean {
+	return PATH_TEST_RE.test(text);
+}
+
 function collectPathTokens(text: string): string[] {
 	return Array.from(new Set(text.match(PATH_TOKEN_RE) ?? []));
 }
@@ -832,15 +844,24 @@ function renderSummaryEvent(event: ThinkingSummaryEvent): string {
 	return truncateText(`${capitalize(cleaned)}.`, SUMMARY_MAX_CHARS);
 }
 
+function splitResultClauses(sentence: string): string[] {
+	// Split contrasting reports, but don't detach a shared condition/question
+	// or split an explanation just because it contains a comma.
+	if (!RESULT_WORD_RE.test(sentence) || sentence.endsWith("?") || /\b(?:if|unless|whether)\b/i.test(sentence)) return [sentence];
+	const parts = sentence.split(/(?:,\s*|\s+)(?:but|yet)\s+|;\s*(?:(?:but|then)\s+)?/i);
+	return parts.length > 1 && parts.every(part => RESULT_WORD_RE.test(part)) ? parts : [sentence];
+}
+
 function extractThinkingSummaryEvents(text: string): ThinkingSummaryEvent[] {
 	const raw = normalizeNewlines(text).trim();
 	if (!raw) return [];
 
 	// A soft line break before a condition does not end the claim it qualifies.
-	const prose = raw.replace(/([^.!?\s])[^\S\n]*\n[ \t]*(?=(?:if|whether)\b)/gi, "$1 ");
+	const prose = raw.replace(/([^.!?\s])[^\S\n]*\n[ \t]*(?=(?:if|unless|whether)\b)/gi, "$1 ");
 	const sentences = splitSummarySentences(prose)
 		.map((sentence) => normalizeSummaryEventText(sentence))
-		.filter(Boolean);
+		.filter(Boolean)
+		.flatMap(splitResultClauses);
 
 	return sentences.map((sentence, order) => {
 		const hasFailure = hasExplicitFailureCue(sentence);
@@ -850,7 +871,7 @@ function extractThinkingSummaryEvents(text: string): ThinkingSummaryEvent[] {
 			&& PLAN_CHANGE_CUE_RE.test(sentence)
 			&& (!/\b(?:instead of|rather than)\b/i.test(sentence) || /^(?:instead of|rather than)\b/i.test(sentence));
 		const hasDecision = !hasUncertainty && DECISION_CUE_RE.test(sentence);
-		const hasFocus = collectPathTokens(sentence).length > 0 || hasSymbol(sentence);
+		const hasFocus = hasPathToken(sentence) || hasSymbol(sentence);
 		const hasAction = ACTION_CUE_RE.test(sentence) || NEXT_ACTION_CUE_RE.test(sentence);
 
 		if (hasFailure) return { type: "failure", text: sentence, order, priority: 110 } satisfies ThinkingSummaryEvent;
@@ -870,13 +891,17 @@ function summarizeThinkingTextChallenger(text: string, fallback: string): { summ
 		return { summary: fallback, events: [], hasExplicitFailure: false, hasExplicitSuccess: false, collapsedPriority: 0 };
 	}
 
-	const latestFailure = [...events].reverse().find((event) => event.type === "failure");
-	const latestSuccess = [...events].reverse().find((event) => event.type === "success");
-	const hasExplicitFailure = Boolean(latestFailure);
-	const hasExplicitSuccess = Boolean(latestSuccess);
-
-	const topEvent = [...events]
-		.sort((left, right) => right.priority - left.priority || right.order - left.order)[0]!;
+	let topEvent = events[0]!;
+	let latestResult: ThinkingSummaryEvent | undefined;
+	for (const event of events) {
+		if (event.priority >= topEvent.priority) topEvent = event;
+		if (event.type === "failure" || event.type === "success") latestResult = event;
+	}
+	// Outcome polarity is not a priority. Report the latest asserted result,
+	// named for its own check; keep history in events, not in the status flags.
+	topEvent = latestResult ?? topEvent;
+	const hasExplicitFailure = topEvent.type === "failure";
+	const hasExplicitSuccess = topEvent.type === "success";
 
 	return {
 		summary: renderSummaryEvent(topEvent) || fallback,
@@ -885,10 +910,6 @@ function summarizeThinkingTextChallenger(text: string, fallback: string): { summ
 		hasExplicitSuccess,
 		collapsedPriority: topEvent.priority,
 	};
-}
-
-function countRetainedPathTokens(sourceText: string, summary: string): number {
-	return collectPathTokens(sourceText).filter((token) => summary.includes(token)).length;
 }
 
 function summarizeThinkingTextDetailed(text: string, fallback = "Reasoning is hidden by the provider."): {
@@ -917,19 +938,25 @@ function summarizeThinkingTextDetailed(text: string, fallback = "Reasoning is hi
 	const challenger = summarizeThinkingTextChallenger(raw, fallback);
 	const challengerSummary = challenger.summary;
 
-	if (baselineSummary === challengerSummary) {
+	if (challenger.events.length === 1 && isGuardedResult(challenger.events[0]!.text)) {
+		const claim = capitalize(challenger.events[0]!.text);
+		// Keep the qualification even if its source span would fall past the budget.
+		const summary = claim.length <= SUMMARY_MAX_CHARS ? ensureCompleteVisibleSummary(claim)
+			: ensureCompleteVisibleSummary(truncateText("Outcome not established: " + claim, SUMMARY_MAX_CHARS));
+		return { ...challenger, summary, baselineSummary, challengerSummary };
+	}
+	if (baselineSummary === challengerSummary || (challenger.events.length > 1
+		&& (challenger.hasExplicitSuccess || challenger.hasExplicitFailure))) {
 		return { ...challenger, summary: ensureCompleteVisibleSummary(challengerSummary), baselineSummary, challengerSummary };
 	}
 
 	const preservesUncertainty = /\b(?:whether|maybe|might|looks like|seems|uncertain)\b/i.test(challengerSummary);
 	const baselinePreservesUncertainty = /\b(?:whether|maybe|might|looks like|seems|uncertain)\b/i.test(baselineSummary);
-	const latestFailureOrder = challenger.events.filter((event) => event.type === "failure").at(-1)?.order ?? -1;
-	const latestSuccessOrder = challenger.events.filter((event) => event.type === "success").at(-1)?.order ?? -1;
-	const laterExplicitSuccess = latestSuccessOrder > latestFailureOrder;
 	const baselineHasExplicitSuccess = hasExplicitSuccessCue(baselineSummary);
 	const baselineHasExplicitFailure = hasExplicitFailureCue(baselineSummary);
-	const baselineRetainedPathCount = countRetainedPathTokens(raw, baselineSummary);
-	const challengerRetainedPathCount = countRetainedPathTokens(raw, challengerSummary);
+	const paths = collectPathTokens(raw);
+	const baselineRetainedPathCount = paths.filter(token => baselineSummary.includes(token)).length;
+	const challengerRetainedPathCount = paths.filter(token => challengerSummary.includes(token)).length;
 	const sourceSymbols = Array.from(new Set(symbolTokens(raw)));
 	const baselineRetainedSymbolCount = sourceSymbols.filter((token) => baselineSummary.includes(token)).length;
 	const challengerRetainedSymbolCount = sourceSymbols.filter((token) => challengerSummary.includes(token)).length;
@@ -1005,9 +1032,9 @@ function summarizeThinkingTextDetailed(text: string, fallback = "Reasoning is hi
 		&& challengerRetainsComparableContext;
 
 	let summary = baselineSummary;
-	if (laterExplicitSuccess && challenger.hasExplicitSuccess && !baselineHasExplicitSuccess) {
+	if (challenger.hasExplicitSuccess && !baselineHasExplicitSuccess) {
 		summary = challengerSummary;
-	} else if (challenger.hasExplicitFailure && !laterExplicitSuccess && !baselineHasExplicitFailure && hasExplicitFailureCue(challengerSummary)) {
+	} else if (challenger.hasExplicitFailure && !baselineHasExplicitFailure && hasExplicitFailureCue(challengerSummary)) {
 		summary = challengerSummary;
 	} else if (startsWithStrongHypothesis && (UNCERTAINTY_CUE_RE.test(raw) || SPECULATIVE_CUE_RE.test(raw)) && preservesUncertainty && !baselinePreservesUncertainty) {
 		summary = challengerSummary;
@@ -1178,7 +1205,9 @@ export function deriveThinkingSteps(blocks: ThinkingSourceBlock[], previous?: {
 				return;
 			}
 			const summaryDetails = summarizeThinkingTextDetailed(stepText);
-			const role = inferThinkingRole(`${summaryDetails.summary}\n${stepText}`);
+			const inferred = inferThinkingRole(`${summaryDetails.summary}\n${stepText}`);
+			const role = summaryDetails.hasExplicitSuccess ? "verify"
+				: inferred === "error" && !summaryDetails.hasExplicitFailure && isGuardedResult(summaryDetails.summary) ? "default" : inferred;
 			steps.push({
 				id: `${block.contentIndex}-${stepIndex}`,
 				contentIndex: block.contentIndex,

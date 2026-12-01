@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.35 - 2026-12-01
+
+- Select the latest asserted result across retry sentences or contrasting result clauses. Preserve questions, negations, and conditions instead of marking them as confirmed outcomes.
+
 ## 1.3.34 - 2026-12-01
 
 - Avoid tokenizing discarded candidates, repeatedly sorting rejected sentence pairs, and scoring single-candidate or identical summaries. Add a reproducible CPU benchmark in scripts/bench-summary.mjs.

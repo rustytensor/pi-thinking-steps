@@ -39,6 +39,40 @@ describe("summarizer challenger regressions", () => {
 		assert.match(step.summary, /Maybe the safer plan/i);
 	});
 
+	it("selects the latest asserted result without assigning the earlier polarity to its title", () => {
+		const cases = [
+			["npm test failed with exit code 1, but npm test passed on retry.", "Npm test passed on retry.", "success"],
+			["Tests passed. Tests failed on retry.", "Tests failed on retry.", "failure"],
+			["Tests failed. Tests passed after a retry.", "Tests passed after a retry.", "success"],
+			["Tests failed on Linux. Tests failed on Windows.", "Tests failed on Windows.", "failure"],
+			["Maybe npm test failed before but npm test passed on retry.", "Npm test passed on retry.", "success"],
+			["Build passed; lint failed with code 2.", "Lint failed with code 2.", "failure"],
+			["Tests failed. Check whether tests passed on retry.", "Tests failed.", "failure"],
+		] as const;
+		for (const [text, expected, outcome] of cases) {
+			const [step] = deriveThinkingSteps([{ contentIndex: 0, text }]);
+			assert.equal(step?.summary, expected);
+			assert.equal(step.hasExplicitFailure, outcome === "failure");
+			assert.equal(step.hasExplicitSuccess, outcome === "success");
+			assert.ok(step.summaryEvents!.length >= 2, "keep history in source order");
+		}
+	});
+
+	it("retains conditions, negations, and question marks without assigning outcome flags", () => {
+		for (const text of [
+			"Unless the report is stale, npm test failed with exit code 1.",
+			"The build is not blocked.", "The build isn't blocked.", "No errors in parse.ts.",
+			"Build passed?", "Did the build succeed?", "Build failed\nunless the log is stale.",
+			"If tests passed, but lint failed, check the log.",
+		]) {
+			const [step] = deriveThinkingSteps([{ contentIndex: 0, text }]);
+			assert.equal(step?.summary, text.replace("\n", " "));
+			assert.equal(step.hasExplicitFailure, false);
+			assert.equal(step.hasExplicitSuccess, false);
+			assert.notEqual(step.icon, "!");
+		}
+	});
+
 	it("prefers a later explicit success over an earlier failure within one step", () => {
 		const summary = summarizeThinkingText(
 			"Typecheck failed. I fixed the missing return type in summarizeThinkingText. npm run build passed.",
