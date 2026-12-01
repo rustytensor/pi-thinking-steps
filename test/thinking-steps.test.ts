@@ -762,6 +762,7 @@ describe("renderThinkingStepsLines", () => {
 		const text = "ABCDEFGHIJKLMN界界";
 		const steps = deriveThinkingSteps([{ contentIndex: 0, text: "Body." }]);
 		steps[0]!.summary = text;
+		steps[0]!.body = text;
 		for (const mode of ["collapsed", "summary", "expanded"] as const) {
 			for (const width of [2, 5, 8, 16, 19, 22]) {
 				const lines = renderThinkingStepsLines(createAnsiTheme(), width, { mode, steps, isActive: true, activeStepId: steps[0]!.id, nowMs: 180 });
@@ -775,7 +776,7 @@ describe("renderThinkingStepsLines", () => {
 
 	it("preserves expanded body characters at width eight", () => {
 		const lines = renderThinkingStepsLines(theme, 8, { mode: "expanded", steps: deriveThinkingSteps([{ contentIndex: 0, text: "abcdefgh" }]), isActive: false, activeStepId: undefined });
-		assert.equal(lines.slice(-2).map((line) => stripAnsi(line).trim()).join(""), "abcdefgh");
+		assert.equal(lines.slice(1).map(line => stripAnsi(line).replace(/^└─ . /u, "").trim()).join(""), "abcdefgh");
 		assert.ok(lines.every((line) => visibleWidth(line) <= 8));
 	});
 
@@ -789,9 +790,9 @@ describe("renderThinkingStepsLines", () => {
 		const joined = stripAnsi(lines.join("\n"));
 		assert.ok(joined.includes("Thinking Steps · Expanded"));
 		assert.ok(joined.includes("├─ ◫ Inspect the current renderer implementation."));
-		assert.ok(joined.includes("│  Inspect the current renderer implementation."));
+		assert.equal(joined.split("Inspect the current renderer implementation.").length - 1, 1);
 		assert.ok(joined.includes("└─ ✓ Verify the refresh path after mode changes."));
-		assert.ok(joined.includes("   Verify the refresh path after mode changes."));
+		assert.equal(joined.split("Verify the refresh path after mode changes.").length - 1, 1);
 		assert.ok(!joined.includes("│  Verify the refresh path after mode changes."));
 	});
 
@@ -839,7 +840,7 @@ describe("renderThinkingStepsLines", () => {
 
 		assert.match(collapsed, /Reasoning is hidden by the provider\./);
 		assert.match(summary, /Reasoning is hidden by the provider\./);
-		assert.match(expanded, /Reasoning is hidden by the provider\./);
+		assert.equal(expanded.split("Reasoning is hidden by the provider.").length - 1, 1);
 		assert.doesNotMatch(`${collapsed}\n${summary}\n${expanded}`, /undefined/);
 	});
 
@@ -854,7 +855,7 @@ describe("renderThinkingStepsLines", () => {
 		const longHeaderSteps = [{
 			...baseStep,
 			summary: "Inspect the current renderer implementation and verify the refresh path after mode changes carefully.",
-			body: "Body.",
+			body: "Inspect the current renderer implementation and verify the refresh path after mode changes carefully.\nBody.",
 		}];
 		const summaryLines = renderThinkingStepsLines(theme, 44, {
 			mode: "summary",

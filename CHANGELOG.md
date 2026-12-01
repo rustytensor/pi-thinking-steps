@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.33 - 2026-12-01
+
+- Expanded steps show their source text once: the first line is the title, with remaining lines underneath. Collapsed and summary views still use generated titles.
+
 ## 1.3.32 - 2026-11-30
 
 - Select the five visible summary steps without sorting the entire history on every render; preserve chronological order and cutoff ties.
