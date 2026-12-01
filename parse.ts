@@ -576,6 +576,24 @@ function summarizeThinkingTextBaseline(text: string, fallback = "Reasoning is hi
 		return { ...candidate, tokens, tokenSet: new Set(tokens), centrality: 0, positionPrior: 0, structurePrior: 0, cuePrior: 0, score: 0 };
 	});
 
+	const hasDirectAction = candidates.some((candidate) => DIRECT_ACTION_START_RE.test(candidate.compressed));
+	const prioritizedPool = hasDirectAction
+		? candidates.filter((candidate) =>
+			!GENERIC_OBJECT_ACTION_RE.test(candidate.compressed)
+			&& !TOOL_AVAILABILITY_CHATTER_RE.test(candidate.text)
+			&& (
+				DIRECT_ACTION_START_RE.test(candidate.compressed)
+				|| FAILURE_CUE_RE.test(candidate.text)
+				|| DECISION_CUE_RE.test(candidate.text)
+				|| (UNCERTAINTY_CUE_RE.test(candidate.text) && !WEAK_FRAGMENT_START_RE.test(candidate.compressed) && !(candidate.kind === "clause" && candidate.tokens.length < 4))
+			)
+		)
+		: candidates;
+	// Eligibility depends on text and token count, not similarity. An empty
+	// pool still needs its scored fallback; a singleton has no competitor.
+	if (prioritizedPool.length === 1) {
+		return truncateText(formatSummarySentence([prioritizedPool[0]!.compressed], fallback), SUMMARY_MAX_CHARS);
+	}
 	const documentFrequency = new Map<string, number>();
 	for (const candidate of candidates) {
 		for (const token of candidate.tokenSet) {
@@ -655,19 +673,7 @@ function summarizeThinkingTextBaseline(text: string, fallback = "Reasoning is hi
 		if (WEAK_ORIENTATION_RE.test(candidate.compressed) && !hasArtifact(candidate.compressed)) candidate.score -= 0.6;
 	}
 
-	const directActionCandidates = candidates.filter((candidate) => DIRECT_ACTION_START_RE.test(candidate.compressed));
-	const prioritizedPool = directActionCandidates.length > 0
-		? candidates.filter((candidate) =>
-			!GENERIC_OBJECT_ACTION_RE.test(candidate.compressed)
-			&& !TOOL_AVAILABILITY_CHATTER_RE.test(candidate.text)
-			&& (
-				DIRECT_ACTION_START_RE.test(candidate.compressed)
-				|| FAILURE_CUE_RE.test(candidate.text)
-				|| DECISION_CUE_RE.test(candidate.text)
-				|| (UNCERTAINTY_CUE_RE.test(candidate.text) && !WEAK_FRAGMENT_START_RE.test(candidate.compressed) && !(candidate.kind === "clause" && candidate.tokens.length < 4))
-			)
-		)
-		: candidates;
+
 	// The first winner is unconditional. For the second, rejection does not
 	// change any penalty: choose the highest scoring pair that actually fits.
 	const pool = prioritizedPool.length ? prioritizedPool : candidates;

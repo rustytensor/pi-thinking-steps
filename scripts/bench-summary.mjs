@@ -14,6 +14,7 @@ const corpus = n => Array.from({ length: n }, (_, i) =>
 const clock = process.threadCpuUsage ?? process.cpuUsage;
 for (const [label, inputs, iterations] of [
 	["short", ["Inspect the renderer.", "Verify the refresh path after mode changes.", "The next step is to check the log."], 500],
+	["one eligible of 80", [Array.from({ length: 79 }, (_, i) => `The setting for stage ${i} remains unchanged.`).join(" ") + " Inspect dispatch.ts."], 6],
 	["80 sentences", [corpus(80)], 4], ["600 sentences", [corpus(600)], 2],
 ]) {
 	const samples = new Map(versions.map(([version]) => [version, []]));

@@ -510,6 +510,12 @@ describe("summarizeThinkingText", () => {
 		assert.match(summary, /npm test failed with exit code 1/i);
 	});
 
+	it("selects the sole eligible action without including the surrounding observations", () => {
+		const observations = Array.from({ length: 79 }, (_, i) => `The setting for stage ${i} remains unchanged.`);
+		const [step] = deriveThinkingSteps([{ contentIndex: 0, text: [...observations, "Inspect dispatch.ts."].join(" ") }]);
+		assert.equal(step?.baselineSummary, "Inspect dispatch.ts.");
+	});
+
 	it("keeps late salient failures when limiting large candidate sets", () => {
 		const genericCandidates = Array.from({ length: 140 }, (_, index) => `Inspect file${index}.ts for context.`);
 		const summary = summarizeThinkingText([

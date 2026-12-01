@@ -9,7 +9,7 @@
   Turn raw provider reasoning into a clean, structured TUI view without changing what it means.
 </p>
 <p align="center">
-  <a href="https://github.com/rustytensor/pi-thinking-steps/releases/tag/v1.3.35"><img alt="release" src="https://img.shields.io/badge/release-v1.3.35-4f46e5" /></a>
+  <a href="https://github.com/rustytensor/pi-thinking-steps/releases/tag/v1.3.36"><img alt="release" src="https://img.shields.io/badge/release-v1.3.36-4f46e5" /></a>
   <a href="https://www.npmjs.com/package/pi-thinking-steps"><img alt="npm version" src="https://img.shields.io/npm/v/pi-thinking-steps" /></a>
   <a href="./LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-16a34a" /></a>
   <img alt="typescript" src="https://img.shields.io/badge/TypeScript-strict-3178c6" />

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.36 - 2026-12-01
+
+- Skip similarity scoring when the eligible baseline pool contains only one candidate, preserving the normal fallback when it is empty.
+
 ## 1.3.35 - 2026-12-01
 
 - Select the latest asserted result across retry sentences or contrasting result clauses. Preserve questions, negations, and conditions instead of marking them as confirmed outcomes.
