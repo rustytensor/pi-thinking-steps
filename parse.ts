@@ -863,12 +863,23 @@ function renderSummaryEvent(event: ThinkingSummaryEvent): string {
 	return truncateText(`${capitalize(cleaned)}.`, SUMMARY_MAX_CHARS);
 }
 
+// A coordinated predicate can omit its subject ("lint failed, but passed on
+// retry"). Carry only an unambiguous check name, never a subject from another
+// sentence, compound subject, platform, condition, or quoted report.
+const SIMPLE_CHECK_RESULT_RE = /^(?:the\s+)?(npm(?: run)? [\w:-]+|(?:(?:unit|integration|regression|smoke|end-to-end|e2e)\s+)?tests?|lint|build|typecheck|validation)\s+(?:(?:has|have)\s+)?(?:failed|passed|succeeded)(?: with exit code \d+)?$/i;
+const IMPLICIT_RETRY_RE = /^(?:then\s+)?(?:passed|succeeded|failed)\s+(?:on|after)\s+(?:(?:a|the)\s+)?(?:retry|rerun|retest)[.!]?$/i;
+
 function splitResultClauses(sentence: string): string[] {
 	// Split contrasting reports, but don't detach a shared condition/question
 	// or split an explanation just because it contains a comma.
 	if (!RESULT_WORD_RE.test(sentence) || sentence.endsWith("?") || /\b(?:if|unless|whether)\b/i.test(sentence)) return [sentence];
 	const parts = sentence.split(/(?:,\s*|\s+)(?:but|yet)\s+|;\s*(?:(?:but|then)\s+)?|\s+and\s+(?=(?:the\s+)?(?:npm(?: run)? [\w:-]+|tests?|build|typecheck|lint|validation|suite)\s+(?:has\s+)?(?:passed|failed|succeeded)\b)/i);
-	return parts.length > 1 && parts.every(part => RESULT_WORD_RE.test(part)) ? parts : [sentence];
+	if (parts.length < 2 || !parts.every(part => RESULT_WORD_RE.test(part))) return [sentence];
+	return parts.map((part, index) => {
+		if (index === 0 || !IMPLICIT_RETRY_RE.test(part)) return part;
+		const subject = SIMPLE_CHECK_RESULT_RE.exec(parts[index - 1]!)?.[1];
+		return subject ? subject + " " + part.replace(/^then\s+/i, "") : part;
+	});
 }
 
 function extractThinkingSummaryEvents(text: string): ThinkingSummaryEvent[] {

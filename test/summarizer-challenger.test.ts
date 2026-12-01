@@ -81,6 +81,28 @@ describe("summarizer challenger regressions", () => {
 		assert.doesNotMatch(summary, /build failed/i);
 	});
 
+	it("resolves a subjectless retry only against its adjacent named check", () => {
+		const step = (text: string) => deriveThinkingSteps([{ contentIndex: 0, text }])[0]!;
+		for (const [text, explicit] of [
+			["Lint failed, but passed on retry.", "Lint failed, but Lint passed on retry."],
+			["Unit tests failed; then succeeded on retry.", "Unit tests failed; then Unit tests succeeded on retry."],
+			["npm run check:ui passed, but failed on rerun.", "npm run check:ui passed, but npm run check:ui failed on rerun."],
+			["Build failed. Lint failed, but passed on retry.", "Build failed. Lint failed, but Lint passed on retry."],
+		] as const) {
+			const resolved = step(text), named = step(explicit);
+			assert.equal(resolved.body, text);
+			assert.equal(resolved.summary, named.summary);
+			assert.deepEqual(resolved.summaryEvents, named.summaryEvents);
+			assert.equal(resolved.hasExplicitFailure, named.hasExplicitFailure);
+			assert.equal(resolved.hasExplicitSuccess, named.hasExplicitSuccess);
+		}
+		for (const text of [
+			"Lint failed. Passed on retry.", "Build and lint failed, but passed on retry.",
+			"Lint failed, but might have passed on retry.", "Lint failed, but passed on retry?",
+			"Lint failed, but passed on retry if the report is accurate.",
+		]) assert.equal(step(text).hasExplicitSuccess, false, text);
+	});
+
 	it("does not let an unrelated pass clear a failure within a step", () => {
 		for (const [text, failed, passed] of [
 			["Build failed. Lint passed.", "Build failed.", "Lint passed."],

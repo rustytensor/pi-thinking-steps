@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.40 - 2026-12-01
+
+- Recognize a subjectless retry in the same sentence as a named check, such as “Lint failed, but passed on retry,” without clearing unrelated failures.
+
 ## 1.3.39 - 2026-12-01
 
 - Do not create or drop a confirmed outcome by compressing punctuation or joining unrelated source sentences.
