@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.39 - 2026-12-01
+
+- Do not create or drop a confirmed outcome by compressing punctuation or joining unrelated source sentences.
+
 ## 1.3.38 - 2026-12-01
 
 - Scan reporting verbs once per line rather than repeatedly scanning the rest of long thinking text after every error term. This removes a profiled input stall while streaming.

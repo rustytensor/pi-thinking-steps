@@ -1114,6 +1114,14 @@ function summarizeThinkingTextDetailed(text: string, fallback = "Reasoning is hi
 	const visibleMetadata = summary === challengerSummary
 		? challenger
 		: summarizeThinkingTextChallenger(visibleSummary, fallback);
+	// Joining two source sentences can create an apparent outcome that was
+	// asserted by neither; conversely, removing punctuation can erase one.
+	if (visibleMetadata.hasExplicitFailure !== challenger.hasExplicitFailure
+		|| visibleMetadata.hasExplicitSuccess !== challenger.hasExplicitSuccess) {
+		const source = challenger.events.length === 1 ? challenger.events[0]!.text : undefined;
+		const faithful = source && source.length <= SUMMARY_MAX_CHARS ? capitalize(source) : challengerSummary;
+		return { ...challenger, summary: ensureCompleteVisibleSummary(faithful), baselineSummary, challengerSummary };
+	}
 	return {
 		summary: visibleSummary,
 		baselineSummary,

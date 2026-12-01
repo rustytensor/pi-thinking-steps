@@ -124,6 +124,16 @@ describe("summarizer challenger regressions", () => {
 		assert.doesNotMatch(summary, /^I am not sure whether the test failed\.$/i);
 	});
 
+	it("does not invent or erase an error report by joining or compressing source clauses", () => {
+		const step = (text: string) => deriveThinkingSteps([{ contentIndex: 0, text }])[0]!;
+		const unrelated = step("The rounding error was small.\nStaff reported the result.");
+		assert.equal(unrelated.hasExplicitFailure, false);
+		assert.doesNotMatch(unrelated.summary, /error.*reported/);
+		const outcome = step("The rounding error: missing precision.");
+		assert.equal(outcome.hasExplicitFailure, true);
+		assert.equal(outcome.summary, "The rounding error: missing precision.");
+	});
+
 	it("distinguishes a glossary of error terms from a reported error", () => {
 		const glossary = Array.from({ length: 1800 }, (_, i) => `stage ${i} rounding error`).join(", ");
 		for (const [text, expected] of [
