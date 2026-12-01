@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.38 - 2026-12-01
+
+- Scan reporting verbs once per line rather than repeatedly scanning the rest of long thinking text after every error term. This removes a profiled input stall while streaming.
+
 ## 1.3.37 - 2026-12-01
 
 - Within a step, an unrelated passing check no longer clears an outstanding failure. Keep the failure visible, include the later pass when both fit, and recognize recovery of the same named check.

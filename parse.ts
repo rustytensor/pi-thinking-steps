@@ -326,7 +326,20 @@ function isGuardedResult(text: string): boolean {
 }
 const EXPLICIT_SUCCESS_RESULT_RE = /\b(?:(?:npm(?: run)? [a-z0-9:-]+|tests?|build|typecheck|lint|validation|suite|command)\s+(?:has\s+)?(?:passed|succeeded)|(?:passed|succeeded)\s+(?:after|once)\b(?=.*\b(?:npm|test|build|typecheck|lint|validation|suite|command)\b))/i;
 const EXPLICIT_FAILURE_RESULT_RE = /\b(?:failed|blocked|abort(?:ed)?|cannot|unable|did not complete|not completed|reverted|rollback|locked)\b/i;
-const EXPLICIT_ERROR_RESULT_RE = /\b(?:error|errors)\b(?:(?:\s*(?::|=|-))|(?:\s+(?:with|from|because|during|while|after|in|code|message)\b)|(?=.*\b(?:threw|throwing|throws|raised|encountered|reported|returned|hit|shows?|caught)\b))/i;
+const IMMEDIATE_ERROR_RESULT_RE = /\berrors?\b(?:\s*[:=-]|\s+(?:with|from|because|during|while|after|in|code|message)\b)/i;
+function hasExplicitErrorResult(text: string): boolean {
+	if (IMMEDIATE_ERROR_RESULT_RE.test(text)) return true;
+	if (!/\berrors?\b/i.test(text)) return false;
+	// A reporting verb must follow an error term on the same line. Do not
+	// search to the end of the line again for each mention of "error".
+	let seenError = false;
+	for (const [word] of text.matchAll(/[\n\r\u2028\u2029]|\b(?:errors?|threw|throwing|throws|raised|encountered|reported|returned|hit|shows?|caught)\b/gi)) {
+		if (word.length === 1) seenError = false;
+		else if (/^error/i.test(word)) seenError = true;
+		else if (seenError) return true;
+	}
+	return false;
+}
 const FAILURE_REFERENCE_CONTEXT_RE = /\b(?:failure|failures|error|errors)\s+(?:handling|rendering|renderer|case|cases|path|paths|state|states|logic|message|messages|copy|text|wording|semantics|classification|detection|cue|cues|recovery|fallback|branch|branches|surface|mode|modes)\b/i;
 const STANDALONE_LIST_ACTION_RE = /^(?:(?:i\s+)?(?:need|should|will|want|plan)\s+to|(?:next|then|now)\b|(?:need|should|must)\s+)/i;
 
@@ -334,7 +347,7 @@ function hasExplicitFailureCue(sentence: string): boolean {
 	const normalized = collapseWhitespace(sentence);
 	if (!FAILURE_CUE_RE.test(normalized) || OUTCOME_UNCERTAINTY_CONTEXT_RE.test(normalized) || isGuardedResult(normalized)) return false;
 	if (EXPLICIT_FAILURE_RESULT_RE.test(normalized)) return true;
-	if (EXPLICIT_ERROR_RESULT_RE.test(normalized) && !FAILURE_REFERENCE_CONTEXT_RE.test(normalized)) return true;
+	if (hasExplicitErrorResult(normalized) && !FAILURE_REFERENCE_CONTEXT_RE.test(normalized)) return true;
 	return false;
 }
 
@@ -1128,7 +1141,7 @@ export function inferThinkingRole(text: string): ThinkingSemanticRole {
 	const haystack = ` ${normalizeNewlines(text).toLowerCase()} `;
 	const referenceOnlyFailureCue = FAILURE_REFERENCE_CONTEXT_RE.test(haystack)
 		&& !EXPLICIT_FAILURE_RESULT_RE.test(haystack)
-		&& !EXPLICIT_ERROR_RESULT_RE.test(haystack);
+		&& !hasExplicitErrorResult(haystack);
 	const referenceOnlyIssueCue = /\b(?:issue|issues|problem|problems|warning|warnings)\s+(?:handling|rendering|renderer|case|cases|path|paths|state|states|logic|message|messages|copy|text|wording|semantics|classification|detection|cue|cues|recovery|fallback|branch|branches|surface|mode|modes|statement|matching|reproduction|steps?)\b/.test(haystack);
 	const scoredRoles: Array<{ role: ThinkingSemanticRole; score: number }> = [
 		{

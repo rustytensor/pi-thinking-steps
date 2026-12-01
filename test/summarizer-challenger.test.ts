@@ -124,6 +124,17 @@ describe("summarizer challenger regressions", () => {
 		assert.doesNotMatch(summary, /^I am not sure whether the test failed\.$/i);
 	});
 
+	it("distinguishes a glossary of error terms from a reported error", () => {
+		const glossary = Array.from({ length: 1800 }, (_, i) => `stage ${i} rounding error`).join(", ");
+		for (const [text, expected] of [
+			[glossary + ".", false], [glossary + " was reported.", true],
+			["The report shows a discussion of rounding error.", false],
+			["An error with the precision setting was reported.", true],
+		] as const) {
+			assert.equal(deriveThinkingSteps([{ contentIndex: 0, text }])[0]?.hasExplicitFailure, expected);
+		}
+	});
+
 	it("does not treat noun pass wording as an explicit success", () => {
 		const summary = summarizeThinkingText(
 			"On the first pass, inspect parse.ts and render.ts before editing.",
