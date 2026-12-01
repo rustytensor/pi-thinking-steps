@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.34 - 2026-12-01
+
+- Avoid tokenizing discarded candidates, repeatedly sorting rejected sentence pairs, and scoring single-candidate or identical summaries. Add a reproducible CPU benchmark in scripts/bench-summary.mjs.
+
 ## 1.3.33 - 2026-12-01
 
 - Expanded steps show their source text once: the first line is the title, with remaining lines underneath. Collapsed and summary views still use generated titles.

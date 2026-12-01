@@ -336,13 +336,15 @@ function hasExplicitSuccessCue(sentence: string): boolean {
 }
 
 type SummaryCandidateKind = "sentence" | "clause" | "bullet" | "heading";
-type SummaryCandidate = {
+type CandidateText = {
 	text: string;
 	compressed: string;
-	tokens: string[];
-	tokenSet: Set<string>;
 	index: number;
 	kind: SummaryCandidateKind;
+};
+type SummaryCandidate = CandidateText & {
+	tokens: string[];
+	tokenSet: Set<string>;
 	centrality: number;
 	positionPrior: number;
 	structurePrior: number;
@@ -430,14 +432,14 @@ function compressCandidate(value: string): string {
 	return collapseWhitespace(candidate).replace(/^[,;:.-]+|[,;:.-]+$/g, "").trim();
 }
 
-function tokenize(value: string): string[] {
-	const stopwords = new Set([
+const stopwords = new Set([
 		"a", "an", "and", "are", "as", "at", "be", "been", "but", "by", "for", "from", "had", "has", "have",
 		"i", "if", "in", "into", "is", "it", "its", "just", "let", "me", "my", "now", "of", "on", "or",
 		"our", "so", "that", "the", "their", "them", "then", "there", "these", "they", "this", "to", "up",
 		"was", "we", "were", "what", "when", "which", "while", "with", "would", "yet", "you",
 	]);
 
+function tokenize(value: string): string[] {
 	const stem = (token: string): string => {
 		if (token.length > 5 && token.endsWith("ing")) return token.slice(0, -3);
 		if (token.length > 4 && token.endsWith("ed")) return token.slice(0, -2);
@@ -453,29 +455,21 @@ function tokenize(value: string): string[] {
 		.filter((token) => token.length > 1 && !stopwords.has(token));
 }
 
-function extractCandidates(value: string): SummaryCandidate[] {
+function extractCandidates(value: string): CandidateText[] {
 	const paragraphs = normalizeNewlines(value).split(/\n{2,}/);
-	const candidates: SummaryCandidate[] = [];
+	const candidates: CandidateText[] = [];
 	const seen = new Set<string>();
 	let candidateIndex = 0;
 
 	const pushCandidate = (textValue: string, kind: SummaryCandidateKind) => {
 		const normalizedText = normalizeCandidateText(textValue);
 		if (!normalizedText || SEPARATOR_RE.test(normalizedText) || seen.has(normalizedText.toLowerCase())) return;
-		const tokens = tokenize(normalizedText);
 		seen.add(normalizedText.toLowerCase());
 		candidates.push({
 			text: normalizedText,
 			compressed: compressCandidate(normalizedText),
-			tokens,
-			tokenSet: new Set(tokens),
 			index: candidateIndex++,
 			kind,
-			centrality: 0,
-			positionPrior: 0,
-			structurePrior: 0,
-			cuePrior: 0,
-			score: 0,
 		});
 	};
 
@@ -505,7 +499,7 @@ function extractCandidates(value: string): SummaryCandidate[] {
 const SUMMARY_CANDIDATE_LIMIT = 80;
 const SUMMARY_CANDIDATE_EDGE_KEEP = 8;
 
-function preliminaryCandidateScore(candidate: SummaryCandidate, candidateCount: number): number {
+function preliminaryCandidateScore(candidate: CandidateText, candidateCount: number): number {
 	const maxIndex = Math.max(candidateCount - 1, 1);
 	let score = (1 - candidate.index / maxIndex) * 10;
 	if (candidate.index >= candidateCount - SUMMARY_CANDIDATE_EDGE_KEEP) score += 8;
@@ -519,7 +513,7 @@ function preliminaryCandidateScore(candidate: SummaryCandidate, candidateCount: 
 	return score;
 }
 
-function limitSummaryCandidates(candidates: SummaryCandidate[]): SummaryCandidate[] {
+function limitSummaryCandidates(candidates: CandidateText[]): CandidateText[] {
 	if (candidates.length <= SUMMARY_CANDIDATE_LIMIT) return candidates;
 	const selected = new Set<number>();
 	const edgeCount = Math.min(SUMMARY_CANDIDATE_EDGE_KEEP, candidates.length);
@@ -529,10 +523,8 @@ function limitSummaryCandidates(candidates: SummaryCandidate[]): SummaryCandidat
 		selected.add(candidates.length - 1 - index);
 	}
 
-	const ranked = [...candidates].sort((left, right) =>
-		preliminaryCandidateScore(right, candidates.length) - preliminaryCandidateScore(left, candidates.length)
-		|| left.index - right.index
-	);
+	const ranked = candidates.map((candidate, index) => ({ index, score: preliminaryCandidateScore(candidate, candidates.length) }))
+		.sort((a, b) => b.score - a.score || a.index - b.index);
 	for (const candidate of ranked) {
 		if (selected.size >= SUMMARY_CANDIDATE_LIMIT) break;
 		selected.add(candidate.index);
@@ -566,10 +558,16 @@ function summarizeThinkingTextBaseline(text: string, fallback = "Reasoning is hi
 	const raw = normalizeNewlines(text).trim();
 	if (!raw) return fallback;
 
-	const candidates = limitSummaryCandidates(extractCandidates(raw));
-	if (candidates.length === 0) {
+	const retained = limitSummaryCandidates(extractCandidates(raw));
+	if (retained.length === 0) {
 		return truncateText(`${capitalize(collapseWhitespace(stripMarkdownEmphasis(raw))).replace(/[.!?;:,]+$/g, "")}.`, SUMMARY_MAX_CHARS);
 	}
+
+	if (retained.length === 1) return truncateText(formatSummarySentence([retained[0]!.compressed], fallback), SUMMARY_MAX_CHARS);
+	const candidates: SummaryCandidate[] = retained.map(candidate => {
+		const tokens = tokenize(candidate.text);
+		return { ...candidate, tokens, tokenSet: new Set(tokens), centrality: 0, positionPrior: 0, structurePrior: 0, cuePrior: 0, score: 0 };
+	});
 
 	const documentFrequency = new Map<string, number>();
 	for (const candidate of candidates) {
@@ -650,7 +648,6 @@ function summarizeThinkingTextBaseline(text: string, fallback = "Reasoning is hi
 		if (WEAK_ORIENTATION_RE.test(candidate.compressed) && !hasArtifact(candidate.compressed)) candidate.score -= 0.6;
 	}
 
-	const selected: SummaryCandidate[] = [];
 	const directActionCandidates = candidates.filter((candidate) => DIRECT_ACTION_START_RE.test(candidate.compressed));
 	const prioritizedPool = directActionCandidates.length > 0
 		? candidates.filter((candidate) =>
@@ -664,28 +661,24 @@ function summarizeThinkingTextBaseline(text: string, fallback = "Reasoning is hi
 			)
 		)
 		: candidates;
-	const remaining = [...prioritizedPool];
-
-	while (remaining.length > 0 && selected.length < 2) {
-		remaining.sort((left, right) => {
-			const leftPenalty = selected.length === 0 ? 0 : Math.max(...selected.map((candidate) => similarity(left, candidate)));
-			const rightPenalty = selected.length === 0 ? 0 : Math.max(...selected.map((candidate) => similarity(right, candidate)));
-			const leftScore = (MMR_LAMBDA * left.score) - ((1 - MMR_LAMBDA) * leftPenalty);
-			const rightScore = (MMR_LAMBDA * right.score) - ((1 - MMR_LAMBDA) * rightPenalty);
-			return rightScore - leftScore || left.index - right.index;
-		});
-
-		const next = remaining.shift()!;
-		const ordered = [...selected, next].sort((left, right) => left.index - right.index);
-		if (formatSummarySentence(ordered.map((candidate) => candidate.compressed), fallback).length <= SUMMARY_MAX_CHARS || selected.length === 0) {
-			selected.push(next);
+	// The first winner is unconditional. For the second, rejection does not
+	// change any penalty: choose the highest scoring pair that actually fits.
+	const pool = prioritizedPool.length ? prioritizedPool : candidates;
+	const first = pool.reduce((best, candidate) => candidate.score > best.score ? candidate : best);
+	let result = formatSummarySentence([first.compressed], fallback);
+	let bestPairScore = -Infinity;
+	for (const candidate of prioritizedPool) {
+		if (candidate === first) continue;
+		const score = MMR_LAMBDA * candidate.score - (1 - MMR_LAMBDA) * similarity(candidate, first);
+		if (score <= bestPairScore) continue;
+		const pair = candidate.index < first.index ? [candidate, first] : [first, candidate];
+		const formatted = formatSummarySentence(pair.map(item => item.compressed), fallback);
+		if (formatted.length <= SUMMARY_MAX_CHARS) {
+			result = formatted;
+			bestPairScore = score;
 		}
 	}
-
-	const fallbackPool = prioritizedPool.length > 0 ? prioritizedPool : candidates;
-	const orderedSelection = (selected.length > 0 ? selected : [fallbackPool.sort((left, right) => right.score - left.score || left.index - right.index)[0]!])
-		.sort((left, right) => left.index - right.index);
-	return truncateText(formatSummarySentence(orderedSelection.map((candidate) => candidate.compressed), fallback) || fallback, SUMMARY_MAX_CHARS);
+	return truncateText(result, SUMMARY_MAX_CHARS);
 }
 
 function normalizeSummaryEventText(value: string): string {
@@ -923,6 +916,10 @@ function summarizeThinkingTextDetailed(text: string, fallback = "Reasoning is hi
 	const baselineSummary = summarizeThinkingTextBaseline(raw, fallback);
 	const challenger = summarizeThinkingTextChallenger(raw, fallback);
 	const challengerSummary = challenger.summary;
+
+	if (baselineSummary === challengerSummary) {
+		return { ...challenger, summary: ensureCompleteVisibleSummary(challengerSummary), baselineSummary, challengerSummary };
+	}
 
 	const preservesUncertainty = /\b(?:whether|maybe|might|looks like|seems|uncertain)\b/i.test(challengerSummary);
 	const baselinePreservesUncertainty = /\b(?:whether|maybe|might|looks like|seems|uncertain)\b/i.test(baselineSummary);
